@@ -1,0 +1,13 @@
+{
+  "input": "fixture",
+  "files": 8,
+  "importStatements": 14,
+  "resolvedEdges": 11,
+  "unresolvedWildcard": 2,
+  "unresolvedExternal": 1,
+  "unresolvedAmbiguous": 0,
+  "selfImports": 0,
+  "distinctFileEdges": 11,
+  "distinctRepoEdges": 2,
+  "coverage": 0.7857142857142857
+}

@@ -1,0 +1,9 @@
+rank,name,score
+1,"core:src/main/java/core/Base.java",0.32161599090577353
+2,"core:src/main/java/core/Util.java",0.20105249074927498
+3,"core:src/main/java/core/Strings.java",0.13093494073643247
+4,"app:src/main/java/app/Main.java",0.08437865222829288
+5,"lib:src/main/scala/lib/Parser.scala",0.08437865222829288
+6,"app:src/main/java/app/Orphan.java",0.059213091050644456
+7,"app:src/main/java/app/Cli.java",0.059213091050644456
+8,"lib:src/main/scala/lib/Json.scala",0.059213091050644456
