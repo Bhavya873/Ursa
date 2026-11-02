@@ -28,3 +28,19 @@ What was actually run and observed. Numbers here come from real runs.
 
 ### Tests
 - `scripts/mvn.sh -B -q -pl ursa-batch -am test`: 5 tests passed (skip rules, licence detection, sha-256, corpus job on a temp directory in Spark local mode, existing smoke).
+
+## 2026-11-02: pilot run on 9 real repos (end to end, local Spark)
+Repos: guava, commons-lang, commons-io, commons-collections, jackson-core, scopt, cats, timber, slf4j (99 MB cloned). Ran with `scripts/run-local.sh`, no cluster.
+- corpus: 7,711 files seen, 5,433 kept (49 MB), 1,326 exact duplicates dropped (`data/pilot-corpus-stats.json`).
+- index: 5,433 docs, 147,841 terms, 1,393,352 postings; streaming build 20.7 s.
+- compression (real index): raw 12.0 B/posting, gap+fixed 8.11, gap+VLong/VInt 2.28 B/posting (5.27x smaller than raw).
+- import graph: 48,478 import statements, 16,635 resolved edges (coverage 0.343; 30,330 are external such as java.util), only 5 repo-to-repo edges among 9 repos. Repo-level PageRank needs the full corpus to mean anything. File-level PageRank looks sensible (GwtCompatible, Preconditions, IOUtils on top).
+- joins: all three strategies and both input formats agree on the pilot (`results/joins.json`, label pilot-real).
+- MapReduce: Hadoop StripesPMI on token lines took about 19 s locally, 272,226 output pairs; related terms for `atomic` are atomicinteger, atomicreference, atomicboolean, atomiclong.
+- server: loads the batch index (147,841 terms) and answers "rate limiter" with RateLimiter.java first; warm queries 15 to 60 ms, first query after start about 286 ms.
+Problems and fixes:
+- Scallop 6 uses kebab-case flags (`--checkpoint-every`, `--top-k`, `--max-tokens`); agent reports used camelCase.
+- Licence headers dominated the first tokens of every file, so `ExportTokens` strips the leading comment block before tokenizing.
+- Guava ships `android/` and main trees that differ slightly, so exact-hash dedupe leaves near duplicates in results.
+- Results tab renders raw JSON blobs for nested values; needs purpose-built views.
+- ~/Desktop is iCloud synced and the disk is 97% full: files were evicted and git hung. Working copy moved to ~/Developer/ursa.
