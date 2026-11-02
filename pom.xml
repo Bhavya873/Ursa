@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>ca.uwaterloo.ursa</groupId>
+  <artifactId>ursa</artifactId>
+  <version>1.0</version>
+  <packaging>pom</packaging>
+  <name>ursa</name>
+  <description>Distributed code search engine (CS451 concepts: MapReduce, inverted index, PageRank, joins)</description>
+
+  <modules>
+    <module>ursa-common</module>
+    <module>ursa-batch</module>
+    <module>ursa-server</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <scala.version>2.12.20</scala.version>
+    <scala.binary>2.12</scala.binary>
+    <spark.version>3.5.6</spark.version>
+    <hadoop.version>3.3.6</hadoop.version>
+    <scallop.version>6.0.1</scallop.version>
+    <scalatest.version>3.2.19</scalatest.version>
+    <log4j.version>2.20.0</log4j.version>
+    <maven.compiler.source>1.8</maven.compiler.source>
+    <maven.compiler.target>1.8</maven.compiler.target>
+    <!-- spark local mode on java 17 needs these opens -->
+    <test.argLine>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/sun.nio.cs=ALL-UNNAMED --add-opens=java.base/sun.security.action=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED</test.argLine>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>org.scala-lang</groupId><artifactId>scala-library</artifactId><version>${scala.version}</version></dependency>
+      <dependency><groupId>org.apache.spark</groupId><artifactId>spark-core_${scala.binary}</artifactId><version>${spark.version}</version><scope>provided</scope></dependency>
+      <dependency><groupId>org.apache.spark</groupId><artifactId>spark-sql_${scala.binary}</artifactId><version>${spark.version}</version><scope>provided</scope></dependency>
+      <dependency><groupId>org.apache.hadoop</groupId><artifactId>hadoop-client-api</artifactId><version>${hadoop.version}</version></dependency>
+      <dependency><groupId>org.apache.hadoop</groupId><artifactId>hadoop-client-runtime</artifactId><version>${hadoop.version}</version></dependency>
+      <dependency><groupId>org.rogach</groupId><artifactId>scallop_${scala.binary}</artifactId><version>${scallop.version}</version></dependency>
+      <dependency><groupId>args4j</groupId><artifactId>args4j</artifactId><version>2.33</version></dependency>
+      <dependency><groupId>tl.lin</groupId><artifactId>lintools-datatypes</artifactId><version>1.1.1</version></dependency>
+      <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-1.2-api</artifactId><version>${log4j.version}</version></dependency>
+      <dependency><groupId>org.scalatest</groupId><artifactId>scalatest_${scala.binary}</artifactId><version>${scalatest.version}</version><scope>test</scope></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>net.alchim31.maven</groupId><artifactId>scala-maven-plugin</artifactId><version>4.9.2</version>
+          <executions>
+            <execution>
+              <goals><goal>compile</goal><goal>testCompile</goal></goals>
+            </execution>
+          </executions>
+          <configuration><scalaVersion>${scala.version}</scalaVersion><args><arg>-target:jvm-1.8</arg></args></configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version>
+          <configuration><skipTests>true</skipTests></configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.scalatest</groupId><artifactId>scalatest-maven-plugin</artifactId><version>2.2.0</version>
+          <configuration>
+            <reportsDirectory>${project.build.directory}/surefire-reports</reportsDirectory>
+            <argLine>${test.argLine}</argLine>
+          </configuration>
+          <executions><execution><id>test</id><goals><goal>test</goal></goals></execution></executions>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId><artifactId>maven-shade-plugin</artifactId><version>3.5.3</version>
+          <executions>
+            <execution>
+              <phase>package</phase><goals><goal>shade</goal></goals>
+              <configuration>
+                <createDependencyReducedPom>false</createDependencyReducedPom>
+                <!-- mac case-insensitive filesystem: drop clashing license and signature files (from the course pom) -->
+                <filters>
+                  <filter><artifact>*:*</artifact><excludes>
+                    <exclude>META-INF/*.SF</exclude><exclude>META-INF/*.DSA</exclude><exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/LICENSE*</exclude><exclude>LICENSE*</exclude><exclude>META-INF/NOTICE*</exclude>
+                  </excludes></filter>
+                </filters>
+                <transformers><transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/></transformers>
+              </configuration>
+            </execution>
+          </executions>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>
