@@ -1,0 +1,15 @@
+.git
+.claude
+.idea
+.vscode
+.DS_Store
+# build output and local data never go into the image
+**/target
+data
+# results are shown through the demo index tarball, not copied from the repo
+results
+docs
+*.md
+!ursa-server/**/*.md
+**/*.tar.gz
+**/*.log
