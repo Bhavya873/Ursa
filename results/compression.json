@@ -1,0 +1,1 @@
+{"input":"/tmp/ursa-idx","numTerms":16150,"numPostings":180552,"formats":{"rawLongs":{"bytes":2166624,"bytesPerPosting":12.0,"ratioVsRaw":1.0},"gapFixed":{"bytes":1460566,"bytesPerPosting":8.089447915282024,"ratioVsRaw":1.483413964175532},"gapVariable":{"bytes":394906,"bytesPerPosting":2.1872147636138064,"ratioVsRaw":5.486429682000273}}}
