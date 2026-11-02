@@ -1,0 +1,7 @@
+data/
+target/
+.idea/
+*.log
+.env
+.DS_Store
+hdfs-data/
