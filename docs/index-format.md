@@ -1,0 +1,51 @@
+# Index format
+
+Written by `ca.uwaterloo.ursa.index.BuildIndex`, read by `IndexReader`, `LocalSearch`, `CompressionStudy` and the server.
+
+## Input
+
+`<in>/corpus.parquet` with columns `repo, path, sha, lang, sizeBytes, content` (Java and Scala files).
+
+## Output directory
+
+| Path | Content |
+|---|---|
+| `postings/` | Hadoop SequenceFile(s), `part-*`. Key `Text` term, value `BytesWritable` postings. One record per term over the whole directory. |
+| `docs.tsv` | one line per document in docId order: `docId<TAB>repo<TAB>path<TAB>lang<TAB>tokenLen` |
+| `content.jsonl` | one line per document in docId order: `{"docId":N,"content":"..."}` |
+| `stats.json` | `{"numDocs":..,"totalTokens":..,"avgDocLen":..,"numTerms":..,"generation":1}` |
+| `build-metrics.json` | strategy, build seconds, memory proxies (not part of the server contract) |
+
+## Document ids
+
+Files are sorted by `(repo, path)` and numbered `0..numDocs-1` with `zipWithIndex`, so ids are dense Longs.
+
+## Terms
+
+- `Tokenizer.tokenize(content)`: lowercase subtokens plus the whole identifier (see the common library).
+- `p:<token>` for every token of `Tokenizer.tokenize(path)`.
+- `s:<name>` (lowercased, not split) for each match of `(class|interface|trait|object|enum)\s+(\w+)` in the content.
+- tf of a term in a document counts all three sources.
+- `tokenLen` is the number of `Tokenizer.tokenize(content)` tokens only, without the `p:` and `s:` tokens. `totalTokens` is the sum of `tokenLen`; `avgDocLen = totalTokens / numDocs`. BM25 uses `tokenLen` as document length.
+
+## Postings byte layout (A3 format)
+
+The value of one term is a concatenation of postings sorted by docId, with no header and no length prefix:
+
+```
+posting := VLong(docId - previousDocId)  VInt(tf)
+```
+
+- `previousDocId` is 0 for the first posting, so the first gap is the docId itself.
+- `VLong` and `VInt` are Hadoop `WritableUtils.writeVLong` / `writeVInt`: values from -112 to 127 take one byte; larger values take a length byte (-113 down to -120 for positive numbers) followed by the big-endian magnitude bytes.
+- Decoding: read gap, `docId += gap`, read tf, until the byte array ends. df is the number of postings.
+- Implementation: `ca.uwaterloo.ursa.common.PostingsCodec`.
+
+The `BytesWritable` backing array may be longer than its valid length; readers must use `getLength` (`IndexReader` copies exactly the valid bytes).
+
+## Build strategies
+
+- `a3`: course A3 adapted. Range partition by docId, per partition `toList` and `groupBy`, then partial postings of the same term from different partitions are merged and encoded. Memory needed per task: the whole partition.
+- `streaming` (default): `((term, docId), tf)` with tf already summed per document, partition by term range, `repartitionAndSortWithinPartitions`, then one pass per sorted partition that emits a term when its run ends. Memory per task: one term's postings.
+
+Both strategies produce byte-identical `postings` content (checked in `BuildIndexSpec`); record order across part files differs.
