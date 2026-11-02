@@ -127,14 +127,17 @@ object Searcher {
       Seq.empty
     } else {
       val matches = lines.map(line => lineMatches(line, terms))
+      //the best line has the most distinct query terms, then the most matching identifiers
+      val distinct = lines.map(line => Tokenizer.tokenize(line).toSet.count(terms.contains))
       var best = 0
-      var bestCount = -1
-      matches.zipWithIndex.foreach { case (m, i) =>
-        if (m.size > bestCount) {
+      var bestKey = (-1, -1)
+      matches.indices.foreach(i => {
+        val key = (distinct(i), matches(i).size)
+        if (key._1 > bestKey._1 || (key._1 == bestKey._1 && key._2 > bestKey._2)) {
           best = i
-          bestCount = m.size
+          bestKey = key
         }
-      }
+      })
       val from = math.max(0, best - snippetContext)
       val until = math.min(lines.size, best + snippetContext + 1)
       (from until until).map(i => {
