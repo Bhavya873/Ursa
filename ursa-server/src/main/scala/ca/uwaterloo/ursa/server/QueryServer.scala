@@ -1,0 +1,257 @@
+package ca.uwaterloo.ursa.server
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.logging.Logger
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+
+import scala.collection.mutable
+
+//thrown for a request the client got wrong, the message is safe to show
+class BadRequest(message: String, val status: Int = 400) extends Exception(message)
+
+//read only http api and static ui, modelled on the WLP4 demo server
+class QueryServer(config: ServerConfig, store: IndexStore) {
+
+  private val log = Logger.getLogger(getClass.getName)
+  private val searcher = new Searcher(store, config.rankWeight)
+  private val limiter = new RateLimiter(config.ratePerMinute)
+  private val workers = Executors.newFixedThreadPool(4)
+  private var server: HttpServer = _
+
+  def start(): Int = {
+    server = HttpServer.create(new InetSocketAddress(config.host, config.port), 0)
+    server.createContext("/", exchange => handle(exchange))
+    server.setExecutor(Executors.newFixedThreadPool(8))
+    server.start()
+    server.getAddress.getPort
+  }
+
+  def stop(): Unit = {
+    if (server != null) server.stop(0)
+    workers.shutdownNow()
+  }
+
+  private def handle(exchange: HttpExchange): Unit = {
+    try {
+      val path = exchange.getRequestURI.getPath
+      val method = exchange.getRequestMethod
+      if (path.startsWith("/api/")) {
+        handleApi(exchange, method, path)
+      } else if (method == "GET" || method == "HEAD") {
+        serveStatic(exchange, path)
+      } else {
+        send(exchange, 405, "text/plain; charset=utf-8", "method not allowed".getBytes(StandardCharsets.UTF_8))
+      }
+    } catch {
+      case e: BadRequest => sendJson(exchange, e.status, Map("error" -> e.getMessage))
+      case e: Throwable =>
+        //details go to the log, never to the client
+        log.severe("request failed: " + e)
+        try sendJson(exchange, 500, Map("error" -> "internal error")) catch { case _: Throwable => }
+    } finally {
+      exchange.close()
+    }
+  }
+
+  private def handleApi(exchange: HttpExchange, method: String, path: String): Unit = {
+    if (path != "/api/health") {
+      val ip = clientIp(exchange)
+      if (!limiter.allow(ip)) {
+        exchange.getResponseHeaders.set("Retry-After", "60")
+        throw new BadRequest("rate limit exceeded, try again in a minute", 429)
+      }
+    }
+    val params = parseQuery(exchange.getRequestURI.getRawQuery)
+    (method, path) match {
+      case ("GET", "/api/health") => sendJson(exchange, 200, health())
+      case ("GET", "/api/search") => sendJson(exchange, 200, withTimeout(() => search(params)))
+      case ("GET", "/api/related") => sendJson(exchange, 200, related(params))
+      case ("GET", "/api/results") => sendJson(exchange, 200, withTimeout(() => results()))
+      case ("POST", "/api/explain") =>
+        val body = readBody(exchange)
+        sendJson(exchange, 200, withTimeout(() => Explainer.explain(body)))
+      case (_, "/api/health" | "/api/search" | "/api/related" | "/api/results" | "/api/explain") =>
+        throw new BadRequest("method not allowed", 405)
+      case _ => throw new BadRequest("not found", 404)
+    }
+  }
+
+  //runs work on a worker thread and gives up after the timeout
+  private def withTimeout[T](work: () => T): T = {
+    val future = workers.submit(new Callable[T] { override def call(): T = work() })
+    try {
+      future.get(config.timeoutMillis, TimeUnit.MILLISECONDS)
+    } catch {
+      case _: TimeoutException =>
+        future.cancel(true)
+        throw new BadRequest("request timed out", 503)
+      case e: ExecutionException => throw e.getCause
+    }
+  }
+
+  private def clientIp(exchange: HttpExchange): String = {
+    val forwarded = Option(exchange.getRequestHeaders.getFirst("X-Forwarded-For"))
+    if (config.trustProxy && forwarded.exists(_.nonEmpty)) {
+      forwarded.get.split(",")(0).trim
+    } else {
+      exchange.getRemoteAddress.getAddress.getHostAddress
+    }
+  }
+
+  private def health(): Map[String, Any] = Map(
+    "status" -> "ok",
+    "numDocs" -> store.stats.numDocs,
+    "numTerms" -> store.numTerms,
+    "generation" -> store.stats.generation,
+    "subset" -> true
+  )
+
+  private def search(params: Map[String, String]): Map[String, Any] = {
+    val q = params.getOrElse("q", "").trim
+    if (q.isEmpty) throw new BadRequest("missing query parameter q")
+    if (q.length > 500) throw new BadRequest("query too long")
+    val k = params.get("k").flatMap(v => scala.util.Try(v.toInt).toOption).getOrElse(10)
+    val mode = params.getOrElse("mode", "and").toLowerCase
+    val start = System.nanoTime()
+    val result = searcher.search(q, math.min(math.max(k, 1), config.maxK), mode, params.get("lang"))
+    val tookMs = (System.nanoTime() - start) / 1e6
+    Map(
+      "query" -> q,
+      "mode" -> result.mode,
+      "terms" -> result.query.terms,
+      "filters" -> Map("lang" -> result.query.lang, "repo" -> result.query.repo, "path" -> result.query.path),
+      "total" -> result.total,
+      "tookMs" -> tookMs,
+      "hits" -> result.hits.map(hitJson)
+    )
+  }
+
+  private def hitJson(hit: Hit): Map[String, Any] = Map(
+    "docId" -> hit.docId,
+    "repo" -> hit.repo,
+    "path" -> hit.path,
+    "lang" -> hit.lang,
+    "license" -> hit.license,
+    "score" -> Map("bm25" -> hit.bm25, "repoRank" -> hit.repoRank, "final" -> hit.score),
+    "matchedTerms" -> hit.matchedTerms,
+    "snippet" -> hit.snippet.map(l => Map("line" -> l.number, "text" -> l.text,
+      "matches" -> l.matches.map { case (s, e) => Seq(s, e) }))
+  )
+
+  private def related(params: Map[String, String]): Map[String, Any] = {
+    val term = params.getOrElse("term", "").trim.toLowerCase
+    if (term.isEmpty) throw new BadRequest("missing query parameter term")
+    Map("term" -> term, "related" -> store.relatedTo(term).map(r => Map("term" -> r.term, "pmi" -> r.pmi)))
+  }
+
+  //each json file in the results folder, shown by the Results tab
+  private def results(): Seq[Map[String, Any]] = {
+    val files = Option(store.resultsDir.listFiles()).getOrElse(Array.empty[File])
+      .filter(f => f.isFile && f.getName.endsWith(".json")).sortBy(_.getName)
+    files.toSeq.flatMap(file => {
+      try {
+        val text = new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8)
+        Some(Map("name" -> file.getName.stripSuffix(".json"), "data" -> Json.parse(text)))
+      } catch {
+        case e: Exception =>
+          log.warning("skipping unreadable results file " + file.getName + ": " + e.getMessage)
+          None
+      }
+    })
+  }
+
+  private def readBody(exchange: HttpExchange): String = {
+    val declared = Option(exchange.getRequestHeaders.getFirst("Content-Length")).flatMap(v => scala.util.Try(v.toLong).toOption)
+    if (declared.exists(_ > config.maxBodyBytes)) throw new BadRequest("request too large", 413)
+    val in = exchange.getRequestBody
+    val out = new ByteArrayOutputStream()
+    val buffer = new Array[Byte](4096)
+    var n = in.read(buffer)
+    while (n != -1) {
+      out.write(buffer, 0, n)
+      if (out.size() > config.maxBodyBytes) throw new BadRequest("request too large", 413)
+      n = in.read(buffer)
+    }
+    new String(out.toByteArray, StandardCharsets.UTF_8)
+  }
+
+  private def parseQuery(raw: String): Map[String, String] = {
+    if (raw == null || raw.isEmpty) {
+      Map.empty
+    } else {
+      val map = new mutable.HashMap[String, String]()
+      raw.split("&").foreach(pair => {
+        val idx = pair.indexOf('=')
+        val key = if (idx < 0) pair else pair.substring(0, idx)
+        val value = if (idx < 0) "" else pair.substring(idx + 1)
+        try {
+          map(URLDecoder.decode(key, "UTF-8")) = URLDecoder.decode(value, "UTF-8")
+        } catch {
+          case _: IllegalArgumentException => throw new BadRequest("bad query string")
+        }
+      })
+      map.toMap
+    }
+  }
+
+  private val contentTypes = Map(
+    "html" -> "text/html; charset=utf-8",
+    "css" -> "text/css; charset=utf-8",
+    "js" -> "application/javascript; charset=utf-8",
+    "svg" -> "image/svg+xml"
+  )
+
+  private def serveStatic(exchange: HttpExchange, rawPath: String): Unit = {
+    val name = if (rawPath == "/" || rawPath == "/index.html") "index.html" else rawPath.stripPrefix("/")
+    val extension = name.substring(name.lastIndexOf('.') + 1)
+    val valid = name.matches("[A-Za-z0-9_.-]+") && !name.contains("..") && contentTypes.contains(extension)
+    val stream = if (valid) getClass.getResourceAsStream("/ui/" + name) else null
+    if (stream == null) {
+      send(exchange, 404, "text/plain; charset=utf-8", "not found".getBytes(StandardCharsets.UTF_8))
+    } else {
+      val bytes = try {
+        val out = new ByteArrayOutputStream()
+        val buffer = new Array[Byte](8192)
+        var n = stream.read(buffer)
+        while (n != -1) {
+          out.write(buffer, 0, n)
+          n = stream.read(buffer)
+        }
+        out.toByteArray
+      } finally {
+        stream.close()
+      }
+      send(exchange, 200, contentTypes(extension), bytes)
+    }
+  }
+
+  private def sendJson(exchange: HttpExchange, status: Int, value: Any): Unit = {
+    send(exchange, status, "application/json; charset=utf-8", Json.write(value).getBytes(StandardCharsets.UTF_8))
+  }
+
+  private def send(exchange: HttpExchange, status: Int, contentType: String, body: Array[Byte]): Unit = {
+    val headers = exchange.getResponseHeaders
+    headers.set("Content-Type", contentType)
+    headers.set("X-Content-Type-Options", "nosniff")
+    headers.set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:")
+    headers.set("Cache-Control", if (contentType.startsWith("application/json")) "no-store" else "no-cache")
+    if (exchange.getRequestMethod == "HEAD") {
+      exchange.sendResponseHeaders(status, -1)
+    } else {
+      exchange.sendResponseHeaders(status, body.length.toLong)
+      exchange.getResponseBody.write(body)
+    }
+  }
+}

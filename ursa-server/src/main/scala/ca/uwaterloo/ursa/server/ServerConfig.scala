@@ -1,0 +1,30 @@
+package ca.uwaterloo.ursa.server
+
+//settings read from environment variables
+case class ServerConfig(host: String,
+                        port: Int,
+                        indexDir: String,
+                        rankWeight: Double,
+                        maxBodyBytes: Int,
+                        timeoutMillis: Long,
+                        ratePerMinute: Int,
+                        trustProxy: Boolean,
+                        maxK: Int)
+
+object ServerConfig {
+
+  def fromEnv(env: Map[String, String]): ServerConfig = {
+    def get(key: String, default: String): String = env.get(key).filter(_.nonEmpty).getOrElse(default)
+    ServerConfig(
+      host = get("HOST", "0.0.0.0"),
+      port = get("PORT", "8080").toInt,
+      indexDir = get("URSA_INDEX_DIR", "index"),
+      rankWeight = get("URSA_RANK_WEIGHT", "1.0").toDouble,
+      maxBodyBytes = get("URSA_MAX_BODY_BYTES", "20480").toInt,
+      timeoutMillis = get("URSA_TIMEOUT_MS", "5000").toLong,
+      ratePerMinute = get("URSA_RATE_PER_MIN", "30").toInt,
+      trustProxy = get("URSA_TRUST_PROXY", "false").toBoolean,
+      maxK = get("URSA_MAX_K", "50").toInt
+    )
+  }
+}
