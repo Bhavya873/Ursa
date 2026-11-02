@@ -10,6 +10,8 @@
   --bm25: #3a4fd6;
   --rank: #c2410c;
   --ok: #0f766e;
+  --s1: #0072B2; --s2: #D55E00; --s3: #5b6478; --s4: #009E73;
+  --warn-bg: #fff4d6; --warn-line: #b7791f;
   --code-bg: #101626;
   --code-text: #e6ebff;
   --radius: 10px;
@@ -20,6 +22,7 @@
   :root {
     --bg: #0f1424; --card: #171d33; --text: #e8ecfa; --muted: #a2adc8; --line: #2c3556;
     --accent: #8ea0ff; --accent-text: #0f1424; --mark: #6b5a00; --bm25: #8ea0ff; --rank: #ff9a62; --ok: #5eead4;
+    --s1: #56B4E9; --s2: #E69F00; --s3: #a2adc8; --s4: #2fc79a; --warn-bg: #3a2f0f; --warn-line: #e0b040;
   }
 }
 * { box-sizing: border-box; }
@@ -95,7 +98,49 @@ svg.chart { width: 100%; height: auto; max-width: 640px; }
 svg.chart text { fill: var(--text); font: 12px var(--sans); }
 svg.chart rect.barfill { fill: var(--accent); }
 .foot { color: var(--muted); font-size: 0.85rem; padding-top: 12px; padding-bottom: 32px; border-top: 1px solid var(--line); }
+/* results views */
+.rhead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.rhead h3 { font-size: 1.05rem; margin: 0; }
+.input-tag { color: var(--muted); font-family: var(--mono); }
+.rnote { margin: 10px 0 0; font-size: 0.9rem; color: var(--muted); }
+.rnote.lead { color: var(--text); font-size: 1rem; }
+.rnote.caveat { color: var(--text); background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 6px 10px; border-radius: 4px; }
+.tablewrap { overflow-x: auto; }
+th.key, table.kv th { white-space: nowrap; overflow-wrap: normal; font-weight: 500; color: var(--text); }
+table.kv td { overflow-wrap: anywhere; }
+table.kv th { width: 1%; padding-right: 24px; }
+table.kv tr.grp th { font-weight: 700; color: var(--muted); }
+th.num { text-align: right; }
+th.d1 { padding-left: 24px; } th.d2 { padding-left: 40px; } th.d3 { padding-left: 56px; } th.d4 { padding-left: 72px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); }
+.stat-v { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-l { color: var(--muted); font-size: 0.85rem; }
+.hbars { margin: 8px 0; }
+.hrow { display: grid; grid-template-columns: 9.5em 1fr minmax(8em, auto); gap: 10px; align-items: center; margin: 6px 0; font-size: 0.9rem; }
+.hlabel { overflow-wrap: anywhere; }
+.htrack { background: var(--line); border-radius: 5px; height: 18px; overflow: hidden; }
+.hfill { height: 100%; border-radius: 5px; background: var(--s1); }
+.hfill.s1 { background: var(--s1); } .hfill.s2 { background: var(--s2); } .hfill.s3 { background: var(--s3); } .hfill.s4 { background: var(--s4); }
+.hval { font-variant-numeric: tabular-nums; font-weight: 600; }
+.hval small { display: block; font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+.jgroup { margin: 12px 0 4px; }
+.jgroup h4 { margin: 0; font-size: 0.95rem; }
+.rcontrols { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 8px; }
+.rtoggle { display: inline-flex; }
+.rlegend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0; margin: 4px 0; font-size: 0.85rem; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--s1); }
+.swatch.s1 { background: var(--s1); } .swatch.s2 { background: var(--s2); } .swatch.s3 { background: var(--s3); } .swatch.s4 { background: var(--s4); }
+svg.linechart { max-width: 640px; }
+svg.chart line.grid { stroke: var(--line); stroke-width: 1; }
+svg.chart polyline.line { fill: none; stroke: var(--s1); stroke-width: 2.5; }
+svg.chart circle.pt { fill: var(--s1); stroke: var(--card); stroke-width: 2; }
+svg.chart circle.runpt { fill: none; stroke: var(--s2); stroke-width: 1.5; }
+svg.chart text.ptlabel { font-weight: 600; }
 @media (max-width: 560px) {
+  .hrow { grid-template-columns: 1fr; gap: 2px; }
+  .hval small { display: inline; margin-left: 6px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
   .sizebar { grid-template-columns: 1fr; }
   .tabs button { padding: 10px; }
 }
