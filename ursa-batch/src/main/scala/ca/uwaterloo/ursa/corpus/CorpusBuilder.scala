@@ -1,0 +1,227 @@
+package ca.uwaterloo.ursa.corpus
+
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, LinkOption, Paths}
+import java.security.MessageDigest
+
+import ca.uwaterloo.ursa.{Conf, Config}
+import org.apache.hadoop.fs.Path
+import org.apache.log4j._
+import org.apache.spark.SparkContext
+import org.apache.spark.sql.SparkSession
+
+//one row of the corpus; reason is empty when the file is kept
+case class Candidate(repo: String, path: String, sha: String, lang: String, sizeBytes: Long, content: String, reason: String)
+
+//output rows
+case class CorpusRow(repo: String, path: String, sha: String, lang: String, sizeBytes: Long, content: String)
+case class RepoRow(repo: String, license: String, fileCount: Long, totalBytes: Long)
+
+object CorpusBuilder {
+  val log = Logger.getLogger(getClass().getName())
+
+  val maxFileBytes = 1024 * 1024
+  val skippedDirs = Set("vendor", "node_modules", "target", "build")
+  val generatedMarkers = Seq("Code generated", "DO NOT EDIT", "@generated")
+
+  //gets the language of a path from its extension, empty when it is not java or scala
+  def getLang(path: String): String = {
+    if (path.endsWith(".java")) {
+      "java"
+    } else if (path.endsWith(".scala")) {
+      "scala"
+    } else {
+      ""
+    }
+  }
+
+  //true when any directory of the relative path is one we skip
+  def inSkippedDir(path: String): Boolean = {
+    val dirs = path.split("/").dropRight(1)
+    dirs.exists(dir => skippedDirs.contains(dir))
+  }
+
+  //a null byte in the content means binary
+  def isBinary(bytes: Array[Byte]): Boolean = {
+    bytes.contains(0.toByte)
+  }
+
+  //generated code says so in its header
+  def isGenerated(text: String): Boolean = {
+    val header = text.take(1024)
+    generatedMarkers.exists(marker => header.contains(marker))
+  }
+
+  //minified code has very long lines
+  def isMinified(text: String): Boolean = {
+    val lines = text.split("\n")
+    if (lines.isEmpty) return false
+    val longest = lines.map(_.length).max
+    val avg = text.length / lines.length
+    longest > 2000 || (text.length > 1000 && avg > 200)
+  }
+
+  //decides what to do with a file, empty string means keep
+  def skipReason(path: String, bytes: Array[Byte]): String = {
+    if (inSkippedDir(path)) {
+      "excludedDir"
+    } else if (getLang(path) == "") {
+      "otherExtension"
+    } else if (bytes.length > maxFileBytes) {
+      "tooLarge"
+    } else if (isBinary(bytes)) {
+      "binary"
+    } else {
+      val text = new String(bytes, StandardCharsets.UTF_8)
+      if (isGenerated(text)) {
+        "generated"
+      } else if (isMinified(text)) {
+        "minified"
+      } else {
+        ""
+      }
+    }
+  }
+
+  //sha-256 of the bytes as hex
+  def sha256(bytes: Array[Byte]): String = {
+    val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+    digest.map(b => "%02x".format(b)).mkString
+  }
+
+  //guesses an spdx style id from licence text
+  def detectLicense(text: String): String = {
+    val lower = text.toLowerCase
+    if (lower.contains("apache license") && lower.contains("version 2.0")) {
+      "Apache-2.0"
+    } else if (lower.contains("permission is hereby granted, free of charge")) {
+      "MIT"
+    } else if (lower.contains("redistribution and use in source and binary forms")) {
+      "BSD"
+    } else {
+      "other"
+    }
+  }
+
+  //licence of a clone from its top level licence file, none when there is no such file
+  def repoLicense(repoDir: File): String = {
+    val files = repoDir.listFiles()
+    val licenseFiles = if (files == null) Array[File]() else files.filter { f =>
+      val name = f.getName.toUpperCase
+      f.isFile && (name.startsWith("LICENSE") || name.startsWith("LICENCE") || name.startsWith("COPYING"))
+    }.sortBy(_.getName)
+    if (licenseFiles.isEmpty) {
+      "none"
+    } else {
+      detectLicense(new String(Files.readAllBytes(licenseFiles.head.toPath), StandardCharsets.UTF_8))
+    }
+  }
+
+  //repos are two levels down: input/owner/repo
+  def listRepos(input: String): Array[(String, String)] = {
+    val owners = Option(new File(input).listFiles()).getOrElse(Array[File]()).filter(_.isDirectory).sortBy(_.getName)
+    owners.flatMap { owner =>
+      val repos = Option(owner.listFiles()).getOrElse(Array[File]()).filter(_.isDirectory).sortBy(_.getName)
+      repos.map(repo => (owner.getName + "/" + repo.getName, repo.getAbsolutePath))
+    }
+  }
+
+  //all regular files of a repo as relative paths, without walking .git
+  def listFiles(dir: File, prefix: String): Seq[String] = {
+    val children = Option(dir.listFiles()).getOrElse(Array[File]()).sortBy(_.getName)
+    children.toSeq.flatMap { child =>
+      val rel = if (prefix == "") child.getName else prefix + "/" + child.getName
+      if (Files.isSymbolicLink(child.toPath)) {
+        Seq()
+      } else if (child.isDirectory) {
+        if (child.getName == ".git") Seq() else listFiles(child, rel)
+      } else {
+        Seq(rel)
+      }
+    }
+  }
+
+  //reads every file of one repo and says whether it is kept
+  def readRepo(repo: String, repoDir: String): Seq[Candidate] = {
+    listFiles(new File(repoDir), "").map { rel =>
+      val bytes = Files.readAllBytes(Paths.get(repoDir, rel))
+      val reason = skipReason(rel, bytes)
+      if (reason == "") {
+        Candidate(repo, rel, sha256(bytes), getLang(rel), bytes.length.toLong, new String(bytes, StandardCharsets.UTF_8), "")
+      } else {
+        Candidate(repo, rel, "", getLang(rel), bytes.length.toLong, "", reason)
+      }
+    }
+  }
+
+  //keeps the copy with the smallest repo name, then smallest path
+  def pickCopy(a: Candidate, b: Candidate): Candidate = {
+    if (Ordering[(String, String)].lteq((a.repo, a.path), (b.repo, b.path))) a else b
+  }
+
+  //writes the counts by hand as json
+  def writeStats(path: String, seen: Long, kept: Long, droppedByReason: Map[String, Long], keptBytes: Long, seenBytes: Long): Unit = {
+    val reasons = droppedByReason.toSeq.sortBy(_._1).map { case (reason, count) => "    \"" + reason + "\": " + count }.mkString(",\n")
+    val json = "{\n  \"filesSeen\": " + seen + ",\n  \"filesKept\": " + kept + ",\n  \"bytesSeen\": " + seenBytes +
+      ",\n  \"bytesKept\": " + keptBytes + ",\n  \"filesDropped\": {\n" + reasons + "\n  }\n}\n"
+    val file = new File(path)
+    if (file.getAbsoluteFile.getParentFile != null) {
+      file.getAbsoluteFile.getParentFile.mkdirs()
+    }
+    Files.write(file.toPath, json.getBytes(StandardCharsets.UTF_8))
+  }
+
+  //runs the whole job on a spark context
+  def buildCorpus(sc: SparkContext, input: String, output: String, statsPath: String): Unit = {
+    val outputDir = new Path(output)
+    outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
+
+    //one task per repo reads and classifies its files
+    val repos = listRepos(input)
+    val candidates = sc.parallelize(repos.toSeq, math.max(1, repos.length)).flatMap { case (repo, dir) => readRepo(repo, dir) }.cache()
+
+    //counts of what was seen and why files were dropped
+    val seen = candidates.count()
+    val seenBytes = candidates.map(_.sizeBytes).fold(0L)(_ + _)
+    val droppedByReason = candidates.filter(_.reason != "").map(c => (c.reason, 1L)).reduceByKey(_ + _).collect().toMap
+
+    //drops exact duplicate content across repos
+    val clean = candidates.filter(_.reason == "")
+    val unique = clean.map(c => (c.sha, c)).reduceByKey(pickCopy).values.cache()
+    val kept = unique.count()
+    val keptBytes = unique.map(_.sizeBytes).fold(0L)(_ + _)
+    val duplicates = clean.count() - kept
+
+    //repo metadata from the clones
+    val keptByRepo = unique.map(c => (c.repo, (1L, c.sizeBytes))).reduceByKey((a, b) => (a._1 + b._1, a._2 + b._2)).collectAsMap()
+    val repoRows = repos.map { case (repo, dir) =>
+      val (count, bytes) = keptByRepo.getOrElse(repo, (0L, 0L))
+      RepoRow(repo, repoLicense(new File(dir)), count, bytes)
+    }.toSeq
+
+    //parquet output
+    val spark = SparkSession.builder().config(sc.getConf).getOrCreate()
+    import spark.implicits._
+    unique.map(c => CorpusRow(c.repo, c.path, c.sha, c.lang, c.sizeBytes, c.content)).toDF()
+      .write.parquet(new Path(output, "corpus.parquet").toString)
+    repoRows.toDF().write.parquet(new Path(output, "repos.parquet").toString)
+
+    writeStats(statsPath, seen, kept, droppedByReason + ("duplicate" -> duplicates), keptBytes, seenBytes)
+    log.info("Files seen: " + seen + ", kept: " + kept + ", duplicates dropped: " + duplicates)
+  }
+
+  def main(argv: Array[String]): Unit = {
+    val args = new Conf(argv)
+
+    log.info("Input: " + args.input())
+    log.info("Output: " + args.output())
+
+    val conf = Config.sparkConf("CorpusBuilder", args)
+    val sc = new SparkContext(conf)
+    sc.setLogLevel("warn")
+
+    buildCorpus(sc, args.input(), args.output(), args.stats())
+    sc.stop()
+  }
+}

@@ -1,0 +1,67 @@
+# ursa cluster: hdfs (1 namenode + 2 datanodes) and spark standalone (1 master + 2 workers)
+# hadoop 3.3.6 image is amd64 only, so it runs under emulation on apple silicon
+x-hadoop: &hadoop
+  image: apache/hadoop:3.3.6
+  platform: linux/amd64
+  env_file: ./hadoop.env
+
+x-spark: &spark
+  image: apache/spark:3.5.6-java17
+  volumes:
+    - ../../ursa-batch/target:/jars:ro
+    - ../../data:/data
+    - ../../results:/results
+
+services:
+  namenode:
+    <<: *hadoop
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    ports:
+      - "9870:9870"
+    environment:
+      ENSURE_NAMENODE_DIR: /tmp/hadoop-root/dfs/name
+    volumes:
+      - nn-data:/tmp/hadoop-root/dfs/name
+
+  datanode1:
+    <<: *hadoop
+    hostname: datanode1
+    command: ["hdfs", "datanode"]
+    depends_on: [namenode]
+    volumes:
+      - dn1-data:/tmp/hadoop-root/dfs/data
+
+  datanode2:
+    <<: *hadoop
+    hostname: datanode2
+    command: ["hdfs", "datanode"]
+    depends_on: [namenode]
+    volumes:
+      - dn2-data:/tmp/hadoop-root/dfs/data
+
+  spark-master:
+    <<: *spark
+    hostname: spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master", "--port", "7077", "--webui-port", "8080"]
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    depends_on: [namenode]
+
+  spark-worker1:
+    <<: *spark
+    hostname: spark-worker1
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--cores", "2", "--memory", "2g"]
+    depends_on: [spark-master]
+
+  spark-worker2:
+    <<: *spark
+    hostname: spark-worker2
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--cores", "2", "--memory", "2g"]
+    depends_on: [spark-master]
+
+volumes:
+  nn-data:
+  dn1-data:
+  dn2-data:
