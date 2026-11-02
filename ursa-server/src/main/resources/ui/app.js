@@ -212,10 +212,11 @@ function renderStages(res) {
   var stages = [];
   var tokens = el("div", {}, res.tokens.map(function (t) { return el("span", { class: "token", text: t }); }));
   stages.push(["Tokens", res.tokenCount + " tokens from " + res.lineCount + " lines. Identifiers are split on camelCase, underscores and digits, and the whole identifier is kept too." +
-    (res.tokensTruncated ? " (first " + res.tokens.length + " shown)" : ""), [tokens]);
+    (res.tokensTruncated ? " (first " + res.tokens.length + " shown)" : ""), [tokens]]);
+
 
   stages.push(["Term frequencies", res.termCount + " distinct terms, most frequent first.",
-    [table(["term", "tf"], res.termFrequencies.map(function (t) { return [t.term, t.tf]; }))]);
+    [table(["term", "tf"], res.termFrequencies.map(function (t) { return [t.term, t.tf]; }))]]);
 
   var postingsNodes = [el("p", { text: res.postingsNote })];
   res.terms.forEach(function (t) {
