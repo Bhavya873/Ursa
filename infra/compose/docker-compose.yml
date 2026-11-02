@@ -20,25 +20,19 @@ services:
     ports:
       - "9870:9870"
     environment:
-      ENSURE_NAMENODE_DIR: /tmp/hadoop-root/dfs/name
-    volumes:
-      - nn-data:/tmp/hadoop-root/dfs/name
+      ENSURE_NAMENODE_DIR: /tmp/hadoop-hadoop/dfs/name
 
   datanode1:
     <<: *hadoop
     hostname: datanode1
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
-    volumes:
-      - dn1-data:/tmp/hadoop-root/dfs/data
 
   datanode2:
     <<: *hadoop
     hostname: datanode2
     command: ["hdfs", "datanode"]
     depends_on: [namenode]
-    volumes:
-      - dn2-data:/tmp/hadoop-root/dfs/data
 
   spark-master:
     <<: *spark
@@ -61,7 +55,3 @@ services:
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "--cores", "2", "--memory", "2g"]
     depends_on: [spark-master]
 
-volumes:
-  nn-data:
-  dn1-data:
-  dn2-data:
