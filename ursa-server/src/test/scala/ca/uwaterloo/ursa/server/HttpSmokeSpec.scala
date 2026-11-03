@@ -42,6 +42,7 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(code == 200)
     assert(json(body)("status") == "ok")
     assert(json(body)("numDocs") == 5.0)
+    assert(json(body)("numRepos") == 3.0)
   }
 
   test("search returns scored hits with snippets") {

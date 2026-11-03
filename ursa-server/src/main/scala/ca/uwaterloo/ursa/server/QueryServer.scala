@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.logging.Logger
 
+import ca.uwaterloo.ursa.common.Tokenizer
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 
@@ -25,7 +26,8 @@ class BadRequest(message: String, val status: Int = 400) extends Exception(messa
 class QueryServer(config: ServerConfig, store: IndexStore) {
 
   private val log = Logger.getLogger(getClass.getName)
-  private val searcher = new Searcher(store, config.rankWeight)
+  private val overlay = new DemoOverlay(Searcher.nextFreeDocId(store))
+  private val searcher = new Searcher(store, config.rankWeight, overlay)
   private val limiter = new RateLimiter(config.ratePerMinute)
   private val workers = Executors.newFixedThreadPool(4)
   private var server: HttpServer = _
@@ -82,6 +84,11 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       case ("POST", "/api/explain") =>
         val body = readBody(exchange)
         sendJson(exchange, 200, withTimeout(() => Explainer.explain(body)))
+      case ("POST", "/api/demo/add") if config.demoOverlay => sendJson(exchange, 200, demoAdd(readBody(exchange)))
+      case ("GET", "/api/demo/status") if config.demoOverlay =>
+        sendJson(exchange, 200, Map("enabled" -> true, "overlayDocs" -> overlay.size, "max" -> overlay.max))
+      case (_, "/api/demo/add" | "/api/demo/status") if config.demoOverlay =>
+        throw new BadRequest("method not allowed", 405)
       case (_, "/api/health" | "/api/search" | "/api/related" | "/api/results" | "/api/explain") =>
         throw new BadRequest("method not allowed", 405)
       case _ => throw new BadRequest("not found", 404)
@@ -114,6 +121,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     "status" -> "ok",
     "numDocs" -> store.stats.numDocs,
     "numTerms" -> store.numTerms,
+    "numRepos" -> store.numRepos,
     "generation" -> store.stats.generation,
     "subset" -> true
   )
@@ -133,9 +141,38 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "terms" -> result.query.terms,
       "filters" -> Map("lang" -> result.query.lang, "repo" -> result.query.repo, "path" -> result.query.path),
       "total" -> result.total,
+      "termStats" -> result.termStats.map { case (t, df) => Map("term" -> t, "df" -> df) },
       "tookMs" -> tookMs,
       "hits" -> result.hits.map(hitJson)
     )
+  }
+
+  //demo only: adds one synthetic example to the in-memory overlay
+  private def demoAdd(body: String): Map[String, Any] = {
+    val start = System.nanoTime()
+    val name = try {
+      Json.parse(body) match {
+        case m: Map[_, _] => m.asInstanceOf[Map[String, Any]].get("name") match {
+          case Some(s: String) => s
+          case _ => ""
+        }
+        case _ => ""
+      }
+    } catch {
+      case _: Exception => throw new BadRequest("body must be JSON like {\"name\":\"myFunction\"}")
+    }
+    if (!DemoOverlay.isValidName(name)) {
+      throw new BadRequest("name must start with a letter and use 3 to 41 letters, digits or underscores")
+    }
+    overlay.add(name) match {
+      case Some(docId) => Map("added" -> true, "docId" -> docId, "tookMs" -> (System.nanoTime() - start) / 1e6,
+        //the real tokenizer output for the whole example file (term, count) and for the name alone
+        "nameTokens" -> Tokenizer.tokenize(name),
+        "tokens" -> overlay.snapshot.doc(docId).map(_.termFreqs.toSeq.sortBy(_._1).map {
+          case (t, c) => Map("term" -> t, "count" -> c)
+        }).getOrElse(Seq.empty))
+      case None => throw new BadRequest("that name was already added to the demo", 409)
+    }
   }
 
   private def hitJson(hit: Hit): Map[String, Any] = Map(
@@ -145,6 +182,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     "lang" -> hit.lang,
     "license" -> hit.license,
     "score" -> Map("bm25" -> hit.bm25, "repoRank" -> hit.repoRank, "final" -> hit.score),
+    "demo" -> hit.demo,
     "matchedTerms" -> hit.matchedTerms,
     "snippet" -> hit.snippet.map(l => Map("line" -> l.number, "text" -> l.text,
       "matches" -> l.matches.map { case (s, e) => Seq(s, e) }))
