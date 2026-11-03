@@ -61,4 +61,4 @@ Tested on the pilot index (5,433 docs, 9 repos), AND mode, top 3 by final score.
 Rejected: `retry` (top hits `Striped64`, `LongAdder`), `backoff` (no matches), `cache loader` (top hits are cache tests).
 
 ## Illustrated walkthrough
-The "How it works" dialog (manual Back/Next, optional Play and Replay, never opens by itself) is an illustration of the search and demo-update flows, filled with the person's real values from `/api/search` (query, mode, terms, `termStats`, total, `tookMs`, top-hit score) and `/api/demo/add` (name tokens, counts) plus the browser-measured time. It does not show real execution timing.
+The "How it works" dialog (one step at a time with Back, Next, Replay and Close; never opens by itself) is an illustration of the search and demo-update flows, filled with the person's real values from `/api/search` (query, mode, terms, `termStats`, total, `tookMs`, top-hit score) and `/api/demo/add` (name tokens, counts) plus the browser-measured time. It does not show real execution timing.
