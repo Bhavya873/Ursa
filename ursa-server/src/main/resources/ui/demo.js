@@ -1,119 +1,207 @@
-// "Add a searchable example": adds a temporary in-memory example through the demo endpoint,
-// then searches for it and highlights the document the server returned (matched by docId).
-import { byId, clear, el } from "./dom.js";
-import * as api from "./api.js";
+// "Add a searchable example" in three stages: Choose a name, Add example, Find it.
+// The example is a temporary document held in the server's memory (see docs/server.md).
+import { clear, el, formatMs } from "./dom.js";
+import { demoAddApi, demoStatusApi, describeError, searchApi, startRequest, wasCancelled } from "./api.js";
+import { restoreSearch, showExampleResult } from "./search.js";
 import { session } from "./session.js";
-import { setStatus, showExample } from "./search.js";
-import { openWalkthrough } from "./walkthrough.js";
+import { showWalkthrough } from "./walkthrough.js";
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,40}$/;
 const MAX_TRIES = 5;
 const RETRY_DELAY_MS = 150;
 
-const toggle = byId("example-toggle");
-const panel = byId("example");
-const form = byId("example-form");
-const nameInput = byId("example-name");
-const submit = byId("example-submit");
-const message = byId("example-status");
-const retryArea = byId("example-retry");
+const openButton = document.querySelector("#example-toggle");
+const demoNote = document.querySelector("#example-note");
+const panel = document.querySelector("#example");
+const nameInput = document.querySelector("#example-name");
+const nameStatus = document.querySelector("#name-status");
+const addButton = document.querySelector("#example-add");
+const findStatus = document.querySelector("#find-status");
+const findMetrics = document.querySelector("#find-metrics");
+const findActions = document.querySelector("#find-actions");
+
+let nameIsFree = false;
+let nameCheck = null; // AbortController of the running name check
+let nameTimer = null;
 
 function randomName() {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return "ursaDemo" + Array.from(bytes, (b) => chars[b % chars.length]).join("");
+  let name = "ursaDemo";
+  for (const byte of bytes) name += chars[byte % chars.length];
+  return name;
 }
 
-function say(text) {
-  message.textContent = text;
-}
-
-function wait(ms, signal) {
+function pause(ms, signal) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener("abort", () => {
       clearTimeout(timer);
-      reject(new DOMException("aborted", "AbortError"));
-    }, { once: true });
+      reject(new DOMException("cancelled", "AbortError"));
+    });
   });
 }
 
-toggle.addEventListener("click", () => {
-  const opening = panel.hidden;
-  panel.hidden = !opening;
-  toggle.setAttribute("aria-expanded", String(opening));
-  if (opening) nameInput.focus();
+// ---- stage 1: choose a name ----
+
+openButton.addEventListener("click", () => {
+  panel.hidden = !panel.hidden;
+  openButton.setAttribute("aria-expanded", String(!panel.hidden));
+  if (!panel.hidden) {
+    nameInput.focus();
+    checkName();
+  }
 });
 
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  addExample();
+nameInput.addEventListener("input", () => {
+  nameIsFree = false;
+  addButton.disabled = true;
+  nameStatus.textContent = "";
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(checkName, 500);
 });
 
-async function addExample() {
+// Looks for the name in the index so a name that already exists is never added.
+async function checkName() {
   const name = nameInput.value.trim();
-  clear(retryArea);
+  nameIsFree = false;
+  addButton.disabled = true;
+  clear(nameStatus);
   if (!NAME_PATTERN.test(name)) {
-    say("Use 3 to 41 letters, digits or underscores, starting with a letter.");
+    nameStatus.textContent = "Use 3 to 41 letters, digits or underscores, starting with a letter.";
     return;
   }
-  const signal = api.newOperation();
-  submit.disabled = true;
-  say("Adding…");
-  const started = performance.now();
-  let added;
+  if (nameCheck) nameCheck.abort();
+  nameCheck = new AbortController();
+  nameStatus.textContent = "Checking name…";
   try {
-    added = await api.demoAdd(name, signal);
-  } catch (err) {
-    if (api.isAbort(err)) return;
-    submit.disabled = false;
-    say(err.status === 409 ? "That name is already used in this demo. Choose another."
-      : err.status === 429 ? "Too many requests. Wait a minute, then try again."
-        : "The example could not be added. Please try again.");
-    return;
-  }
-  submit.disabled = false;
-  nameInput.value = randomName();
-  await confirm(name, added, started, signal);
-}
-
-// Searches for the new example until the document with the returned docId is in the results.
-async function confirm(name, added, started, signal) {
-  say("Added. Searching for it…");
-  try {
-    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
-      const res = await api.search(name, { mode: "and", signal });
-      if (res.hits.some((hit) => hit.docId === added.docId)) {
-        present(name, added, started, res);
-        return;
-      }
-      if (attempt < MAX_TRIES) await wait(RETRY_DELAY_MS, signal);
+    const res = await searchApi(name, { k: 1, signal: nameCheck.signal });
+    if (res.total === 0) {
+      nameIsFree = true;
+      addButton.disabled = false;
+      nameStatus.textContent = "Name is free.";
+    } else {
+      offerFreshName("That name is already used.");
     }
   } catch (err) {
-    if (api.isAbort(err)) return;
+    if (wasCancelled(err)) return;
+    nameStatus.textContent = describeError(err);
   }
-  say("The example was added, but it did not appear in search results.");
-  const retry = el("button", { type: "button", text: "Retry search" });
-  retry.addEventListener("click", () => {
-    clear(retryArea);
-    confirm(name, added, started, api.newOperation());
-  });
-  retryArea.append(retry);
 }
 
-function present(name, added, started, res) {
-  showExample(res, added.docId, (opener) => openWalkthrough("change", opener));
-  // measured in the browser from the click on Add until the result has been painted
+function offerFreshName(text) {
+  clear(nameStatus);
+  const button = el("button", { type: "button", text: "Use a new name" });
+  button.addEventListener("click", () => {
+    nameInput.value = randomName();
+    checkName();
+  });
+  nameStatus.append(text + " ", button);
+}
+
+// ---- stage 2: add example ----
+
+addButton.addEventListener("click", addDemoExample);
+
+async function addDemoExample() {
+  const name = nameInput.value.trim();
+  const signal = startRequest();
+  const started = performance.now();
+  addButton.disabled = true;
+  clear(findActions);
+  clear(findMetrics);
+  findStatus.textContent = "Adding…";
+  let added;
+  try {
+    added = await demoAddApi(name, signal);
+  } catch (err) {
+    if (wasCancelled(err)) return;
+    if (err.status === 409) {
+      offerFreshName("That name was just taken.");
+      findStatus.textContent = "Nothing was added.";
+    } else {
+      findStatus.textContent = "Error: " + describeError(err);
+      addRetryButton("Retry", addDemoExample);
+    }
+    addButton.disabled = !NAME_PATTERN.test(name);
+    return;
+  }
+  nameInput.value = randomName();
+  nameIsFree = false;
+  checkName();
+  await findExample(name, added, started);
+}
+
+// ---- stage 3: find it ----
+
+// Searches for the new example until the document with the returned docId is in the results.
+async function findExample(name, added, started) {
+  const signal = startRequest();
+  clear(findActions);
+  findStatus.textContent = "Added. Searching for it…";
+  try {
+    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+      const res = await searchApi(name, { signal });
+      if (res.hits.some((hit) => hit.docId === added.docId)) {
+        showFound(name, added, started, res);
+        return;
+      }
+      if (attempt < MAX_TRIES) await pause(RETRY_DELAY_MS, signal);
+    }
+    findStatus.textContent = "The example was added, but it did not show up in the search.";
+  } catch (err) {
+    if (wasCancelled(err)) return;
+    findStatus.textContent = "Error: " + describeError(err);
+  }
+  addRetryButton("Retry search", () => findExample(name, added, started));
+}
+
+function showFound(name, added, started, res) {
+  showExampleResult(res, added.docId);
+  findStatus.textContent = "Success: your example was added and found. It is highlighted in the results.";
+  // measured in the browser: from clicking Add until the result is on screen
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const ms = Math.round(performance.now() - started);
-    session.example = { name, ms, serverMs: added.tookMs, nameTokens: added.nameTokens, tokens: added.tokens };
-    say("Searchable after " + ms + " ms, measured in this browser.");
-    setStatus("Your temporary example is highlighted below.");
+    const browserMs = performance.now() - started;
+    session.example = { name, browserMs, serverMs: added.tookMs, nameTokens: added.nameTokens, tokens: added.tokens };
+    clear(findMetrics);
+    findMetrics.append(
+      "Added and found in ", el("strong", { text: formatMs(browserMs) }),
+      " (measured in your browser, including the network round trip). The server itself needed ",
+      el("strong", { text: formatMs(added.tookMs) }), " to add it."
+    );
   }));
+  const how = el("button", { type: "button", text: "How did this work?" });
+  how.addEventListener("click", () => showWalkthrough("change", how));
+  const back = el("button", { type: "button", text: "Back to search" });
+  back.addEventListener("click", () => {
+    clear(findActions);
+    clear(findMetrics);
+    findStatus.textContent = "";
+    restoreSearch();
+  });
+  findActions.append(how, back);
+}
+
+function addRetryButton(label, onClick) {
+  const button = el("button", { type: "button", text: label });
+  button.addEventListener("click", onClick);
+  findActions.append(button);
+}
+
+// ---- start ----
+
+// Without the demo overlay on the server the feature is switched off: say so instead of hiding it.
+async function checkDemoEnabled() {
+  try {
+    const status = await demoStatusApi();
+    if (!status.enabled) throw new Error("disabled");
+  } catch (err) {
+    if (err.status === 404 || err.message === "disabled") {
+      openButton.disabled = true;
+      demoNote.textContent = "Adding examples is turned off on this server.";
+    }
+  }
 }
 
 nameInput.value = randomName();
-// the demo needs the overlay; hide the feature when the server has it switched off
-api.demoStatus().catch((err) => {
-  if (err.status === 404) toggle.hidden = true;
-});
+checkDemoEnabled();

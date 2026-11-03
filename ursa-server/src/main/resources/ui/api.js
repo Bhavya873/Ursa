@@ -1,53 +1,87 @@
-// All requests to the Ursa server.
-export class ApiError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.status = status;
+// Every request to the Ursa server lives here.
+
+const TIMEOUT_MS = 8000;
+
+// Searches and demo requests share one "current" request. Starting a new one cancels the old
+// one, so a slow old answer can never replace a newer one.
+let currentRequest = null;
+
+export function startRequest() {
+  if (currentRequest) currentRequest.abort();
+  currentRequest = new AbortController();
+  return currentRequest.signal;
+}
+
+// True when we cancelled the request ourselves (not a failure to show to the person).
+export function wasCancelled(err) {
+  return err.name === "AbortError";
+}
+
+// fetch with a timeout. Errors get a .status (HTTP code, or "timeout") for describeError().
+async function request(url, options = {}) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TIMEOUT_MS);
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    options.signal.addEventListener("abort", () => controller.abort());
   }
-}
-
-export function isAbort(err) {
-  return err && err.name === "AbortError";
-}
-
-async function request(url, options) {
-  const response = await fetch(url, options);
-  let body = null;
   try {
-    body = await response.json();
-  } catch (e) {
-    // not json: fall through to the status check
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    let body = null;
+    try {
+      body = await response.json();
+    } catch (e) {
+      // the body was not JSON; the status check below still reports the problem
+    }
+    if (!response.ok) {
+      const error = new Error(body && body.error ? body.error : "request failed");
+      error.status = response.status;
+      error.retryAfter = response.headers.get("Retry-After");
+      throw error;
+    }
+    return body;
+  } catch (err) {
+    if (timedOut) {
+      const error = new Error("timeout");
+      error.status = "timeout";
+      throw error;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  if (!response.ok) {
-    throw new ApiError(body && body.error ? body.error : "request failed", response.status);
+}
+
+// Plain wording for a failed request.
+export function describeError(err) {
+  if (err.status === 429) {
+    return "Too many requests. Try again in about " + (err.retryAfter || "60") + " seconds.";
   }
-  return body;
+  if (err.status === "timeout") return "The server took too long to answer.";
+  if (err.status === 400) return "That request was not accepted. Try different words.";
+  return "Could not reach the server.";
 }
 
-// One search or demo operation is current at a time. Starting a new one cancels the previous
-// request, so an older, slower response can never overwrite a newer view.
-let current = null;
-export function newOperation() {
-  if (current) current.abort();
-  current = new AbortController();
-  return current.signal;
+export function searchApi(query, options = {}) {
+  const mode = options.mode || "and";
+  let url = "/api/search?q=" + encodeURIComponent(query) + "&k=" + (options.k || 8) + "&mode=" + mode;
+  if (options.lang) url += "&lang=" + options.lang;
+  return request(url, { signal: options.signal });
 }
 
-export function search(query, { k = 8, mode = "and", lang = "", signal } = {}) {
-  let url = "/api/search?q=" + encodeURIComponent(query) + "&k=" + k + "&mode=" + mode;
-  if (lang) url += "&lang=" + lang;
-  return request(url, { signal });
-}
-
-export function health() {
+export function healthApi() {
   return request("/api/health");
 }
 
-export function demoStatus() {
+export function demoStatusApi() {
   return request("/api/demo/status");
 }
 
-export function demoAdd(name, signal) {
+export function demoAddApi(name, signal) {
   return request("/api/demo/add", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
