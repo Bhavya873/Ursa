@@ -41,7 +41,7 @@ object ExportTokens {
 
     //delete the output if it already exists
     val outputDir = new Path(args.output())
-    FileSystem.get(spark.sparkContext.hadoopConfiguration).delete(outputDir, true)
+    outputDir.getFileSystem(spark.sparkContext.hadoopConfiguration).delete(outputDir, true)
 
     //read the corpus and write one line of tokens per file, skipping files with fewer than two tokens
     val maxTokens = args.maxTokens()
