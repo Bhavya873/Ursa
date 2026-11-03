@@ -3,64 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ursa: code search over a compressed inverted index</title>
-  <meta name="description" content="Search Java and Scala code with BM25 x PageRank ranking, and see how the compressed index is built.">
+  <title>Ursa: find code without knowing where to look</title>
+  <meta name="description" content="Keyword search over a small collection of open-source Java and Scala code.">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap">
-      <h1>Ursa</h1>
-      <p class="tagline">Code search over a gap + variable-length compressed inverted index</p>
-      <p class="badge subset" role="note">Demo running on a subset index (a few dozen permissively licensed Java/Scala repos)</p>
-      <div class="tabs" role="tablist" aria-label="Sections">
-        <button role="tab" id="tab-search" aria-controls="panel-search" aria-selected="true">Search</button>
-        <button role="tab" id="tab-pipeline" aria-controls="panel-pipeline" aria-selected="false" tabindex="-1">Pipeline Explorer</button>
-        <button role="tab" id="tab-results" aria-controls="panel-results" aria-selected="false" tabindex="-1">Results</button>
-      </div>
-    </div>
-  </header>
-
-  <main id="main" class="wrap">
-    <section id="panel-search" role="tabpanel" aria-labelledby="tab-search" class="panel active">
-      <form id="search-form" class="row" role="search">
-        <label for="q" class="sr">Search query</label>
-        <input id="q" name="q" type="search" autocomplete="off" placeholder="e.g. getHttpResponse lang:java" required>
-        <fieldset class="toggle">
-          <legend class="sr">Match mode</legend>
-          <input type="radio" id="mode-and" name="mode" value="and" checked><label for="mode-and">All terms</label>
-          <input type="radio" id="mode-or" name="mode" value="or"><label for="mode-or">Any term</label>
-        </fieldset>
-        <button type="submit" class="primary">Search</button>
+  <a class="skip" href="#results">Skip to results</a>
+  <main class="page">
+    <header class="hero">
+      <h1>URSA</h1>
+      <p class="tagline">Find code without knowing where to look.</p>
+      <form id="search-form" class="searchbox" role="search">
+        <label for="q" class="sr">Search code</label>
+        <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search code, e.g. rate limiter" maxlength="200" required>
+        <button type="submit" class="go">Search</button>
       </form>
-      <p class="hint">Filters: <code>lang:java</code> <code>lang:scala</code> <code>repo:owner/name</code> <code>path:fragment</code>. Identifiers are split on camelCase and underscores.</p>
-      <div id="search-meta" class="meta" aria-live="polite"></div>
-      <div id="related" class="chips" aria-label="Related terms"></div>
-      <div id="search-results"></div>
+      <div class="examples">
+        <p id="examples-label">Or try an example:</p>
+        <div class="chips" role="group" aria-labelledby="examples-label" id="examples"></div>
+      </div>
+    </header>
+
+    <section id="results" class="results" aria-live="polite" aria-label="Search results">
+      <p class="placeholder">Search results appear here.</p>
     </section>
 
-    <section id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline" class="panel" hidden>
-      <p>Paste some code. The server runs the same tokenizer and postings codec as the batch job and shows every stage. Each non-empty line is treated as one tiny document so postings have real docIds.</p>
-      <label for="code">Code (max 20 KB)</label>
-      <textarea id="code" rows="9" spellcheck="false">class HttpClient {
-  Response getHttpResponse(Request request) {
-    return sendHttp(request);
-  }
-  // http errors become HttpException
-}</textarea>
-      <div class="row"><button id="explain-btn" class="primary" type="button">Run the pipeline</button><span id="explain-status" class="meta" aria-live="polite"></span></div>
-      <ol id="stages" class="stages"></ol>
+    <section id="after" class="after" hidden>
+      <button type="button" id="how-found" class="link">How did Ursa find these?</button>
+      <details id="tech" class="tech">
+        <summary>Technical details</summary>
+        <div class="tech-body">
+          <div class="tech-controls">
+            <fieldset>
+              <legend>Match</legend>
+              <label><input type="radio" name="mode" value="and" checked> All words</label>
+              <label><input type="radio" name="mode" value="or"> Any word</label>
+            </fieldset>
+            <fieldset>
+              <legend>Language</legend>
+              <label><input type="radio" name="lang" value="" checked> Any</label>
+              <label><input type="radio" name="lang" value="java"> Java</label>
+              <label><input type="radio" name="lang" value="scala"> Scala</label>
+            </fieldset>
+          </div>
+          <p id="tech-summary" class="muted"></p>
+          <div class="tablewrap"><table id="tech-table"></table></div>
+          <p id="tech-status" class="muted"></p>
+        </div>
+      </details>
     </section>
 
-    <section id="panel-results" role="tabpanel" aria-labelledby="tab-results" class="panel" hidden>
-      <div id="results-body" aria-live="polite"></div>
+    <section class="actions" aria-label="More">
+      <button type="button" id="live-btn" class="secondary" aria-expanded="false" aria-controls="live">See a live update</button>
+      <button type="button" id="how-btn" class="secondary">See how it works</button>
     </section>
+
+    <section id="live" class="live" hidden aria-labelledby="live-title">
+      <h2 id="live-title">See a live update</h2>
+      <ol class="steps">
+        <li>
+          <label for="live-name">Give our example function a unique name.</label>
+          <input id="live-name" type="text" autocomplete="off" spellcheck="false" maxlength="41" aria-describedby="live-hint">
+          <p id="live-hint" class="muted">Letters, digits and underscores, starting with a letter. A random name is filled in for you.</p>
+        </li>
+        <li>
+          <button type="button" id="live-check" class="secondary">Check</button>
+          <span id="live-check-status" class="status" aria-live="polite"></span>
+        </li>
+        <li>
+          <button type="button" id="live-add" class="primary" disabled>Add example to demo</button>
+          <span id="live-add-status" class="status" aria-live="polite"></span>
+        </li>
+      </ol>
+      <div id="live-out" aria-live="polite"></div>
+    </section>
+
+    <footer class="foot">
+      <p id="foot-note">A small demo index of open-source Java and Scala code. Every result links to its source repository; check the license there before reuse.</p>
+    </footer>
   </main>
 
-  <footer class="wrap foot">
-    <p>Snippets come from permissively licensed repositories (Apache-2.0, MIT, BSD). Every result links back to its source repository; check the license there before reuse. This demo is read-only and runs on a subset of the full index.</p>
-  </footer>
+  <dialog id="walk" aria-labelledby="walk-title" class="walk">
+    <div class="walk-head">
+      <h2 id="walk-title">Illustrated walkthrough</h2>
+      <button type="button" id="walk-close" class="x" aria-label="Close walkthrough">&times;</button>
+    </div>
+    <p class="muted walk-sub">An illustration of the flow. It does not show real execution timing.</p>
+    <div class="walk-tabs" role="tablist" aria-label="Walkthrough">
+      <button type="button" role="tab" id="wt-search" aria-controls="walk-panel" aria-selected="true">When you search</button>
+      <button type="button" role="tab" id="wt-change" aria-controls="walk-panel" aria-selected="false" tabindex="-1">When code changes</button>
+    </div>
+    <div id="walk-panel" role="tabpanel" class="walk-panel">
+      <div id="walk-context" class="walk-context muted"></div>
+      <div id="walk-scene" class="scene" role="img" aria-label="Diagram for the current step"></div>
+      <p id="walk-sentence" class="sentence" aria-live="polite"></p>
+      <p id="walk-fact" class="fact"></p>
+      <p id="walk-tech" class="tech-line"></p>
+    </div>
+    <div class="walk-controls">
+      <button type="button" id="w-back" class="secondary">Back</button>
+      <button type="button" id="w-play" class="secondary">Pause</button>
+      <button type="button" id="w-next" class="secondary">Next</button>
+      <button type="button" id="w-replay" class="secondary">Replay</button>
+      <span id="w-count" class="count">Step 1 of 4</span>
+      <button type="button" id="w-tech" class="secondary" aria-pressed="false">Show technical details</button>
+    </div>
+    <div id="walk-built" class="built" hidden>
+      <h3>How the main index is really built</h3>
+      <p class="muted">Separate from the live demo. The batch pipeline runs offline, not when you search.</p>
+      <ol class="built-steps" id="built-steps"></ol>
+      <p id="built-tech" class="tech-line"></p>
+    </div>
+    <div class="walk-foot">
+      <p id="walk-live" class="muted"></p>
+      <p><a href="/explorer.html">Explore the pipeline</a> &middot; <a href="/explorer.html#results">Benchmark results</a></p>
+    </div>
+  </dialog>
+  <script src="/walkthrough.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
