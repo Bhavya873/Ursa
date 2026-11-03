@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ursa code search</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <main>
+    <h1>Ursa code search</h1>
+    <p class="muted">Search open-source Java and Scala code. Compare two ways of ranking the same results.</p>
+
+    <form id="search-form">
+      <input id="query" type="text" placeholder="for example: json parser" required>
+      <fieldset>
+        <label><input type="radio" name="mode" value="and" checked> All words</label>
+        <label><input type="radio" name="mode" value="or"> Any word</label>
+      </fieldset>
+      <button type="submit">Search</button>
+    </form>
+
+    <p id="status" class="muted" aria-live="polite"></p>
+
+    <section id="results" hidden>
+      <h2>Matches</h2>
+      <div class="counts">
+        <div><span id="count-and"></span> files have all the words</div>
+        <div><span id="count-or"></span> files have any of the words</div>
+      </div>
+
+      <h2>Ranking</h2>
+      <label for="weight">
+        Weight on usage: <strong id="weight-value">1.0</strong>
+      </label>
+      <input id="weight" type="range" min="0" max="2" step="0.1" value="1">
+
+      <div class="columns">
+        <div>
+          <h3>Text match only</h3>
+          <ol id="list-text"></ol>
+        </div>
+        <div>
+          <h3>Text match + usage</h3>
+          <ol id="list-weighted"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="demo.js"></script>
+</body>
+</html>
