@@ -44,3 +44,24 @@ Problems and fixes:
 - Guava ships `android/` and main trees that differ slightly, so exact-hash dedupe leaves near duplicates in results.
 - Results tab renders raw JSON blobs for nested values; needs purpose-built views.
 - ~/Desktop is iCloud synced and the disk is 97% full: files were evicted and git hung. Working copy moved to ~/Developer/ursa.
+
+## 2026-11-03: phase 9, pilot on the docker cluster (HDFS + Spark standalone)
+Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Developer/ursa/data/pilot` and put on HDFS at `/ursa/pilot` (`hdfs dfs -put`). Cluster: 1 namenode, 2 datanodes, 1 Spark master, 2 workers (2 cores, 2 GB each) on a 4 CPU / 8 GB colima VM. Hadoop image under qemu.
+
+### Changes
+- `scripts/submit.sh`: sets `spark.hadoop.dfs.replication=2`, enables the event log (`/data/eventlog`, gitignored), and passes leading `--conf k=v` pairs to spark-submit.
+- Replication verified: `hdfs fsck /` gave average block replication 2.0, 0 under-replicated, files written by Spark jobs list `repl=2`.
+- Bug found by running on HDFS: `ImportGraph`, `PageRank`, `ExportTokens` used `FileSystem.get(conf)` (default `file:///`) and failed with `Wrong FS: hdfs://...`. Now `outputDir.getFileSystem(conf)`.
+- Helpers: `scripts/watch_master.py` (polls `localhost:8080/json/`), `scripts/eventlog_summary.py` (executors, shuffle bytes, skew from an event log), `scripts/scaling.sh`.
+
+### What ran (all through `scripts/submit.sh`, client mode)
+- `BuildIndex --input hdfs://namenode:8020/ursa/pilot --output .../idx-stream --strategy streaming --partitions 4`: 5,433 docs, 147,841 terms (same as local), buildSeconds 67.7 (app 71.9 s). `--strategy a3`: same counts, buildSeconds 56.2.
+- `ImportGraph --input .../pilot --output .../graph --stats /results/cluster-importgraph-stats.json`, then `PageRank --input .../graph/adjacency --output .../pr --ids .../graph/ids --top20 /results/cluster-pagerank-top20.csv` (GwtCompatible, Preconditions on top, as locally), `ExportTokens --max-tokens 200`.
+- `StripesPMI` was run with `hadoop jar /tmp/ursa.jar ca.uwaterloo.ursa.mapreduce.StripesPMI --input hdfs://namenode:8020/ursa/tokens --output .../pmi --tempdir .../pmi-tmp --reducers 2 --threshold 10 --maxTokens 40` inside the namenode container. This is the Hadoop LOCAL runner reading and writing HDFS, not a distributed MapReduce job (no YARN). Job 1 17.3 s, job 2 36.7 s, 111,770 reduce output records (`results/cluster-pmi-metrics.json`).
+- Both workers ran an executor (2 cores each, 18 tasks each for BuildIndex streaming) in every Spark job: `results/cluster-proof.json`.
+- Scaling (`results/scaling.json`): BuildIndex streaming, p4, 1 worker/2 cores runs 63.2, 60.3, 43.9 s (median 60.3); 2 workers/4 cores runs 49.2, 36.5 s (median 42.9, only 2 runs). Shuffle write 31.7 vs 31.8 MB. Spread is large on shared cores, so treat the speedup as indicative, not established.
+
+### Problems
+- qemu segfaults at container start: namenode and datanode1 each exited with code 139/1 (`envtoconf.py` / `touch` segfault) on first `cluster-up.sh`; `docker restart` fixed them. datanode1 then spun at 200-290% CPU for minutes and needed another restart.
+- Mid scaling run, the namenode went to a 200% CPU spin and `hdfs dfs -cat` hung; after `docker restart` it still did not answer for 20+ minutes. The remaining scaling runs (the 3rd run of 2w-p4, partitions 8 and 16) were not completed. In-partition aggregation on/off is not exposed by BuildIndex, so not measured.
+- Colima clock is UTC; container timestamps differ from host time by 5 hours.

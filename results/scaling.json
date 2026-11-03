@@ -1,0 +1,52 @@
+{
+ "input": "pilot-9-repos",
+ "platform": "docker compose on one laptop, shared cores, hadoop image under qemu",
+ "runs": [
+  {
+   "label": "1w-2c-p4",
+   "workers": 1,
+   "cores": 2,
+   "partitions": 4,
+   "medianSeconds": 60.25,
+   "runsSeconds": [
+    63.2,
+    60.25,
+    43.91
+   ],
+   "shuffleWriteBytes": 31727178,
+   "shuffleReadBytes": 45722452,
+   "taskSkew": 1.86,
+   "apps": [
+    "app-20261103050227-0007",
+    "app-20261103050349-0008",
+    "app-20261103050509-0009"
+   ],
+   "executorHosts": [
+    "172.18.0.6"
+   ]
+  },
+  {
+   "label": "2w-4c-p4",
+   "workers": 2,
+   "cores": 4,
+   "partitions": 4,
+   "medianSeconds": 42.89,
+   "runsSeconds": [
+    49.24,
+    36.53
+   ],
+   "shuffleWriteBytes": 31833901,
+   "shuffleReadBytes": 43996245,
+   "taskSkew": 1.22,
+   "apps": [
+    "app-20261103050607-0010",
+    "app-20261103050714-0011"
+   ],
+   "executorHosts": [
+    "172.18.0.6",
+    "172.18.0.7"
+   ]
+  }
+ ],
+ "notes": "Seconds are BuildIndex buildSeconds from build-metrics.json (load, sort, doc files via driver, postings, count). shuffle bytes are medians over the runs from the Spark event log; taskSkew is the median over runs of the largest per-stage (max task duration / median task duration) over stages with >=4 tasks. Configs: 1w-2c uses spark.cores.max=2 with spark.executor.cores=2 (one executor); 2w-4c uses cores.max=4 (one executor on each worker). Shared cores: the 4 colima vCPUs are shared by workers, driver and the qemu-emulated HDFS nodes, so run-to-run spread (1w: 43.9 to 63.2 s) is large and the median over 3 runs is a weak estimate. NOT MEASURED: in-partition aggregation on/off (BuildIndex has no such flag), 3 runs of 2w-4c-p4 (only 2 completed), and configs p8 and p16 (not run). Reason: the qemu-emulated namenode stopped answering (200% CPU spin, then still unresponsive after docker restart for 20+ minutes) after the 5th timed run, so the remaining runs could not read their build-metrics from HDFS. Only completed runs are listed; no value is estimated."
+}

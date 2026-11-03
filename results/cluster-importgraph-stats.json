@@ -1,0 +1,13 @@
+{
+  "input": "pilot-9-repos",
+  "files": 5433,
+  "importStatements": 48478,
+  "resolvedEdges": 16635,
+  "unresolvedWildcard": 1474,
+  "unresolvedExternal": 30330,
+  "unresolvedAmbiguous": 0,
+  "selfImports": 39,
+  "distinctFileEdges": 14090,
+  "distinctRepoEdges": 5,
+  "coverage": 0.34342162307231777
+}

@@ -113,7 +113,7 @@ object PageRank {
     sc.setLogLevel("warn")
 
     val outputDir = new Path(args.output())
-    val fs = FileSystem.get(sc.hadoopConfiguration)
+    val fs = outputDir.getFileSystem(sc.hadoopConfiguration)
     fs.delete(outputDir, true)
     val ckpt = new Path(args.output() + "_checkpoint")
     fs.delete(ckpt, true)

@@ -149,7 +149,7 @@ object ImportGraph {
     sc.setLogLevel("warn")
 
     val outputDir = new Path(args.output())
-    FileSystem.get(sc.hadoopConfiguration).delete(outputDir, true)
+    outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
 
     val files = spark.read.parquet(args.input().stripSuffix("/") + "/corpus.parquet")
       .select("repo", "path", "content").rdd
