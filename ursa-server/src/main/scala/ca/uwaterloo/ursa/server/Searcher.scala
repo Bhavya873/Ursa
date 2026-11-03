@@ -14,13 +14,24 @@ case class SnippetLine(number: Int, text: String, matches: Seq[(Int, Int)])
 
 case class Hit(docId: Long, repo: String, path: String, lang: String, license: Option[String],
                bm25: Double, repoRank: Double, score: Double,
-               matchedTerms: Seq[String], snippet: Seq[SnippetLine])
+               matchedTerms: Seq[String], snippet: Seq[SnippetLine], demo: Boolean = false)
 
-case class SearchResult(query: ParsedQuery, mode: String, total: Int, hits: Seq[Hit])
+//termStats: for each query term the number of documents holding it (base df plus overlay df, the df used by bm25)
+case class SearchResult(query: ParsedQuery, mode: String, total: Int, hits: Seq[Hit],
+                        termStats: Seq[(String, Int)] = Seq.empty)
 
 //bm25 x repo rank search over an IndexStore
 //final score is bm25 * (1 + rankWeight * repoRank)
-class Searcher(store: IndexStore, rankWeight: Double = 1.0) {
+//
+//demo overlay: documents added at runtime live in the DemoOverlay and are merged with the base postings at query time
+//bm25 statistics: N and avgDocLen come from the base index only, and df is the base df plus the overlay df
+//so a query that matches no overlay document scores exactly as it did before the overlay existed
+class Searcher(store: IndexStore, rankWeight: Double, val overlay: DemoOverlay) {
+
+  def this(store: IndexStore, rankWeight: Double) = this(store, rankWeight, new DemoOverlay(Searcher.nextFreeDocId(store)))
+
+  def this(store: IndexStore) = this(store, 1.0)
+
 
   def search(queryText: String, k: Int = 10, mode: String = "and", langParam: Option[String] = None): SearchResult = {
     val parsed0 = Searcher.parseQuery(queryText)
@@ -34,32 +45,38 @@ class Searcher(store: IndexStore, rankWeight: Double = 1.0) {
     if (parsed.terms.isEmpty) {
       SearchResult(parsed, modeName, 0, Seq.empty)
     } else {
-      val scores = scoreDocs(parsed.terms, conjunctive)
-      val filtered = scores.filter { case (docId, _) => passesFilters(docId, parsed) }
+      val snap = overlay.snapshot
+      val scores = scoreDocs(parsed.terms, conjunctive, snap)
+      val filtered = scores.filter { case (docId, _) => passesFilters(docId, parsed, snap) }
       val ranked = filtered.toSeq.map { case (docId, entry) =>
-        val doc = store.docs(docId)
+        val doc = infoOf(docId, snap)
         val rank = store.rankOf(doc.repo)
         (docId, entry, rank, entry.bm25 * (1.0 + rankWeight * rank))
       }.sortBy { case (docId, _, _, finalScore) => (-finalScore, docId) }
       val top = ranked.take(math.max(k, 0)).map { case (docId, entry, rank, finalScore) =>
-        buildHit(docId, entry, rank, finalScore, parsed.terms)
+        buildHit(docId, entry, rank, finalScore, parsed.terms, snap)
       }
-      SearchResult(parsed, modeName, ranked.size, top)
+      SearchResult(parsed, modeName, ranked.size, top,
+        parsed.terms.map(t => (t, store.lookup(t).size + snap.lookup(t).size)))
     }
   }
 
   private class Entry(var bm25: Double, val terms: ArrayBuffer[String])
 
   //sums bm25 over the terms, and keeps documents holding every term for and queries
-  private def scoreDocs(terms: Seq[String], conjunctive: Boolean): Map[Long, Entry] = {
+  private def infoOf(docId: Long, snap: OverlaySnapshot): DocInfo =
+    store.docs.getOrElse(docId, snap.doc(docId).get.info)
+
+  private def scoreDocs(terms: Seq[String], conjunctive: Boolean, snap: OverlaySnapshot): Map[Long, Entry] = {
     val n = store.stats.numDocs
     val avg = store.stats.avgDocLen
     val scores = new mutable.HashMap[Long, Entry]()
     terms.foreach(term => {
-      val postings = store.lookup(term)
-      val idf = Bm25.idf(n, postings.size)
-      postings.foreach { case (docId, tf) =>
-        store.doc(docId).foreach(doc => {
+      val basePostings = store.lookup(term)
+      val extra = snap.lookup(term)
+      val idf = Bm25.idf(n, basePostings.size + extra.size)
+      (basePostings ++ extra).foreach { case (docId, tf) =>
+        store.doc(docId).orElse(snap.doc(docId).map(_.info)).foreach(doc => {
           val entry = scores.getOrElseUpdate(docId, new Entry(0.0, new ArrayBuffer[String]()))
           entry.bm25 += Bm25.score(tf, doc.tokenLen, avg, idf)
           entry.terms += term
@@ -73,22 +90,29 @@ class Searcher(store: IndexStore, rankWeight: Double = 1.0) {
     }
   }
 
-  private def passesFilters(docId: Long, query: ParsedQuery): Boolean = {
-    val doc = store.docs(docId)
+  private def passesFilters(docId: Long, query: ParsedQuery, snap: OverlaySnapshot): Boolean = {
+    val doc = infoOf(docId, snap)
     query.lang.forall(l => doc.lang.equalsIgnoreCase(l)) &&
       query.repo.forall(r => doc.repo.equalsIgnoreCase(r)) &&
       query.path.forall(p => doc.path.toLowerCase.contains(p.toLowerCase))
   }
 
-  private def buildHit(docId: Long, entry: Entry, rank: Double, finalScore: Double, terms: Seq[String]): Hit = {
-    val doc = store.docs(docId)
-    val snippet = store.content(docId).map(text => Searcher.makeSnippet(text, terms.toSet)).getOrElse(Seq.empty)
-    Hit(docId, doc.repo, doc.path, doc.lang, store.licenseOf(doc.repo), entry.bm25, rank, finalScore,
-      entry.terms.toSeq, snippet)
+  private def buildHit(docId: Long, entry: Entry, rank: Double, finalScore: Double, terms: Seq[String],
+                       snap: OverlaySnapshot): Hit = {
+    val overlayDoc = if (store.docs.contains(docId)) None else snap.doc(docId)
+    val doc = infoOf(docId, snap)
+    val text = overlayDoc.map(d => Some(d.text)).getOrElse(store.content(docId))
+    val snippet = text.map(t => Searcher.makeSnippet(t, terms.toSet)).getOrElse(Seq.empty)
+    val license = if (overlayDoc.isDefined) Some(DemoOverlay.license) else store.licenseOf(doc.repo)
+    Hit(docId, doc.repo, doc.path, doc.lang, license, entry.bm25, rank, finalScore,
+      entry.terms.toSeq, snippet, overlayDoc.isDefined)
   }
 }
 
 object Searcher {
+
+  //first docId that no base document uses
+  def nextFreeDocId(store: IndexStore): Long = if (store.docs.isEmpty) 0L else store.docs.keys.max + 1
 
   val filterKeys: Set[String] = Set("lang", "repo", "path")
   val snippetContext = 2

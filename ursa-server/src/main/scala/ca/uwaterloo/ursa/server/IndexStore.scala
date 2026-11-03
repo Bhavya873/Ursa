@@ -38,6 +38,9 @@ class IndexStore(val dir: File,
 
   def numTerms: Int = postings.size
 
+  //distinct repos among the documents
+  lazy val numRepos: Int = docs.values.map(_.repo).toSet.size
+
   def resultsDir: File = new File(dir, "results")
 
   //decoded postings of a term, empty when the term is unknown

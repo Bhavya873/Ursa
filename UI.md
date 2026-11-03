@@ -1,6 +1,6 @@
 # Ursa UI and demo
 
-Status: design agreed, build in progress on branch `simple-ui` (not merged). Items marked **(planned)** are not built or verified yet. Anything marked **(real)** is measured or computed by the server, not illustrated.
+Status: built and checked in Chrome on branch `simple-ui` (not merged). Anything shown with a number is measured in the browser or returned by the API, not illustrated.
 
 ## Goal
 
@@ -8,119 +8,91 @@ Make Ursa feel like a search engine, not an infrastructure demo. One obvious act
 
 The story: **search existing code, add something new, find it moments later.**
 
-## The default screen (`/`)
+## The page (`/`)
 
-```text
-                         URSA
-           Find code without knowing where to look.
+Plain HTML, CSS and JavaScript: a centred column (max width 42rem), white background, dark text, system font, one blue accent, thin rules between results, no gradients, hero section, cards or entrance animations. Top to bottom:
 
-              [ Search code, e.g. rate limiter   (search) ]
+1. "Ursa" and the sentence **"Search Java and Scala code across open-source repositories."** Below it, quietly: "Keyword search across Java and Scala code" with " . Pilot collection" added when `/api/health` reports `subset: true`, and **In the pilot index: 5,433 files in 9 repositories** (the numbers come from `numDocs` and `numRepos`; nothing is hard-coded).
+2. A **Search code** label, the field (placeholder "rate limiter"), a **Search** button. Enter submits.
+3. **Try an example:** three buttons that fill the field and search immediately.
+4. After a search: **Match** (All words / Any word) and **Language** (Any / Java / Scala) just above the results. The query and both filters stay as chosen; changing a filter searches again.
+5. Results.
+6. **Add a searchable example** and **How search works** (this button reads **How this search worked** once a search has succeeded).
+7. Footer: links to the Pipeline Explorer and Benchmark results, and the license note.
 
-              Or try an example:
-       [Limit requests] [Cache data] [third example]
+The box is **keyword search** (BM25) over **Java and Scala** code. There is no semantic or natural-language search. Terms such as BM25 and postings appear only under Technical details and in the walkthrough's collapsed "Technical details".
 
-       Results appear here.
+### Tested example queries
 
-                 [See a live update]
-                 [See how it works]
-```
+Tested on the pilot index (5,433 files, 9 repos), all-words mode, top 3:
 
-- One search box, three example buttons, two secondary buttons. Nothing else on the first screen: no scores, charts, dropdowns or server status.
-- The box is **keyword search** (BM25) over **Java and Scala** code only. The placeholder says so. There is no "describe what you need" search, because semantic retrieval is not implemented.
-- The example buttons use everyday labels ("Limit requests") but run fixed keyword queries (for example `rate limiter`). The agent tests candidates against the real index and keeps only queries whose top results are good. The tested queries and their top results are recorded in `docs/server.md` **(planned)**.
+| Button | Query | Top results |
+|---|---|---|
+| Limit requests | `rate limiter` | guava `RateLimiterTest.java`, `RateLimiter.java`, `RateLimiter.java` (android copy) |
+| Cache data | `loading cache` | guava `LoadingCache.java`, `ForwardingLoadingCache.java`, `EmptyCachesTest.java` |
+| Split text | `splitter` | guava `Splitter.java`, `Splitter.java` (android copy), `SplitterTest.java` |
+
+Rejected: `retry` (top hits `Striped64`, `LongAdder`), `backoff` (no matches), `cache loader` (top hits are cache tests). Full paths are in `docs/server.md`.
 
 ## Results
 
-Each result shows:
+A plain list with dividers. Each result: the **file name** (heading), the **code snippet** with matching words highlighted (the visual focus, in its own horizontally scrolling box), then small muted `repository . path . language`, then **View on GitHub** (`https://github.com/<repo>/blob/HEAD/<path>`, new tab, `rel="noopener noreferrer"`). Temporary examples show the bold label "Temporary example (not from a repository)" instead of a link.
 
-```text
-RateLimiter.java
-google/guava · guava/src/com/google/common/util/concurrent/RateLimiter.java · java
+Above the list: "Showing 8 of 42 matching files" (or "Showing 5 results" when all are shown; `total` is the API's real count) and **Search processing time: N ms** (`tookMs`, measured inside the server, so it excludes the network; the caveat is in Technical details).
 
-[highlighted code snippet]
+States, each visually distinct and with a next action:
 
-[View source]
-```
+| State | What the person sees |
+|---|---|
+| Loading | "Searching..." and the current list dimmed |
+| No matches | grey box "No matches. Try fewer words." with **Edit search** (focuses and selects the field) |
+| Error | red-bordered box "Error: ..." with **Retry** |
+| Rate limit (HTTP 429) | "Error: Too many requests. Try again in about N seconds." (N from `Retry-After`) with Retry |
+| Timeout (8 s) | "Error: The server took too long to answer." with Retry |
 
-- Heading is the **file name**. No invented description of what the code does.
-- "View source" links to `https://github.com/<repo>/blob/HEAD/<path>` in a new tab.
-- Empty state: "No code matched. Try fewer or different words." Error state shows a plain message.
-- Hidden under a collapsed **Technical details**: BM25 / repo-usage / final score, matched terms, a language filter (java, scala, any), all-words or any-word mode, and server status (files and terms in the index).
+A failed search never clears earlier results: they stay, with "The results below are from your previous search." next to the error. Stale responses are cancelled: searches and demo requests share one `AbortController` (`startRequest()` in `api.js`), so the newest request always wins.
 
-## See a live update
+A collapsed native **Technical details** holds the words searched, the mode, the total, a per-file table (text score BM25, repo rank, final score, matched words) and server status (files, repositories, terms).
 
-A guided five-step stepper. Nobody has to write code, understand the backend, or refresh the page.
+## Add a searchable example
 
-1. **Name it.** "Give our example function a unique name." The input is prefilled with a random identifier such as `ursaDemoa1b2c3` and can be edited.
-2. **Check.** Search that name. Result: "Not found yet."
-3. **Add.** Click "Add example to demo."
-4. **Watch.** Show "Adding...", then automatically search again and reveal the new result.
-5. **Explain.** "Your example is now searchable. No full rebuild needed."
+Opened by **Add a searchable example**. If the server has the overlay switched off (`/api/demo/status` is 404 or not enabled) the button is disabled and the page says "Adding examples is turned off on this server." One visible note: **"Temporary example. It is removed when the server restarts."**
 
-What is **(real)**:
+Three stages, one primary action each:
 
-- The time shown ("Searchable after N ms") is measured in the browser from the click to the result appearing. There are no artificial delays.
+1. **Choose a name.** Prefilled with `ursaDemo` plus 6 random lowercase letters or digits. The page checks the name automatically (a search, debounced 500 ms) and says "Name is free." or "That name is already used." with **Use a new name**. Names are validated against `^[A-Za-z][A-Za-z0-9_]{2,40}$`.
+2. **Add example.** Posts to `POST /api/demo/add`. A 409 (name taken in the meantime) offers a new name; a 429, timeout or other error shows a message and **Retry**.
+3. **Find it.** Automatically searches for the name, up to 5 tries 150 ms apart, and confirms the hit by the returned `docId` (not by name). On success: "Success: your example was added and found. It is highlighted in the results.", the result is shown with an accent border, and the buttons **How did this work?** and **Back to search** appear. If it never appears the page says so and offers **Retry search**.
 
-What this actually is, and what it is not:
+Measured outcome, two numbers with units and labels: **Added and found in N ms** (browser `performance.now()` from the click on Add until the result is painted, including the network round trip) and **the server itself needed M ms to add it** (`tookMs` from the add response). No artificial delays.
 
-- The server keeps a small **in-memory overlay** on top of the read-only index. The example function (a short synthetic Java file containing the name) is tokenized and added to the overlay, and every search checks the base index and the overlay together.
-- It is held in memory for this demo and **disappears when the server restarts**.
-- The Spark pipeline is **not** re-run, and the main index is not changed. "No full rebuild needed" applies only to this overlay, not to the main index.
-- Limits: at most 50 demo documents (oldest dropped first), the name must match `^[A-Za-z][A-Za-z0-9_]{2,40}$`, requests are rate limited, and the whole feature can be turned off with `URSA_DEMO_OVERLAY=false`.
-- Demo results carry a small "demo example" badge so they are never mistaken for real corpus code.
-- This is a demo-only addition. The project's earlier decisions cut Kafka, streaming and delta segments, and nothing here brings them back. Do not describe it as incremental indexing on a resume.
+What the server does (overlay): the example is a short synthetic Java file containing the name, tokenized with the normal `Tokenizer` and added to a small in-memory overlay that every search checks together with the read-only index. It is **not** a rebuild of the main index; the Spark pipeline is not re-run; it is not a repository commit and not a streaming pipeline update. At most 50 examples are kept (oldest dropped), requests are rate limited, a duplicate name returns 409, and `URSA_DEMO_OVERLAY=false` turns the feature off. Demo hits carry `demo: true`. Details and the BM25 treatment are in `docs/server.md`. Do not describe this as incremental indexing on a resume.
 
-## See how it works (illustrated walkthrough)
+## How search works (illustrated walkthrough)
 
-A large popup, labelled **"Illustrated walkthrough"** (not "live trace"): it explains the flow and does not claim to show real execution timing.
+A native `<dialog>` titled **Illustrated walkthrough**, opened only by the person, never automatically. It says it is "an illustration of how Ursa works, not a live view of the server" and shows no timing of its own. One step is visible at a time: a step list with the current step highlighted, a basic SVG diagram of labelled boxes and arrows (a dot moves along the arrows; no motion under `prefers-reduced-motion`), a heading, one sentence, one line with the person's own values, and a collapsed **Technical details**. Controls: **Back**, **Next**, **Replay**, **Close** (also Esc or a click outside); the count reads "Step 2 of 4". Focus returns to the opener on close. It is tied to the search that opened it (or, from **How did this work?**, to the example that was added).
 
-Mechanics **(planned)**:
+Search steps (exact names): **Read your search** -> **Find matching files** -> **Rank matches** -> **Show code**. Technical details hold the Tokenizer rules, postings lists (gap + VLong/VInt bytes), BM25 (k1 = 1.2, b = 0.75), repo rank (PageRank, computed offline with Spark) and the snippet rule.
 
-- Two tabs: **When you search** and **When code changes**.
-- Four steps per tab, one plain sentence each, shown with SVG boxes and arrows and moving dots (CSS animation).
-- Controls: Back, Pause/Play, Next, Replay, Close (X, Esc, or click outside), and a "Step N of 4" indicator.
-- "Show technical details" reveals the real component names.
-- Reduced-motion users get the same steps as static diagrams with Back/Next only.
-- Accessible modal: focus moves in and is trapped, Esc closes, focus returns to the opener, the step sentence is announced to screen readers, fully keyboard operable, readable at about 420 px wide.
+Example steps: **Send the example** -> **Split into words** -> **Add to the extra index** -> **Find it** (real tokens and counts, the browser-measured time and the server time). The tab ends with a separate note, **How the main index is really built** (Spark reads the code, splits and counts words, sorts and writes compressed postings, the server loads the index). "No rebuild needed" is claimed only for the temporary overlay.
 
-It connects to what the person just did:
+Only components that exist are drawn: one server, the in-memory index, tokenizer, postings lists, BM25, repo rank, snippets, the overlay, and (offline) Spark and HDFS. Never shown or mentioned: search servers A and B, shards, replicas, a coordinator, Kafka, a cache, or a streaming pipeline.
 
-- After a search: **"How did Ursa find these?"** opens the search tab with their actual query, mode, matched terms, total matches and the server's measured time **(real)**.
-- After a live update: **"How did this become searchable?"** opens the code-changes tab with their function name, its real tokens, and the measured time **(real)**.
+## Source layout (`ursa-server/src/main/resources/ui/`)
 
-### When you search (4 steps)
+Plain ES modules (no classes, no framework), one stylesheet, flat file names (the server only serves `[A-Za-z0-9_.-]+`).
 
-| Step | Plain sentence | What is shown |
-|---|---|---|
-| 1. Read your search | "Your search is split into words." | The real tokens (camelCase and snake_case split too) and any filters |
-| 2. Look up each word | "Each word has a compressed list of the files that contain it." | Dots from each query word to its list; real document counts per word |
-| 3. Keep and rank the matches | "All-words keeps files in every list; any-word keeps files in at least one. Ursa scores them by text relevance plus a small boost for how widely the repo is depended on." | The real score of the top hit |
-| 4. Show the code | "You get matching code with a link to its source." | A result expanding into a highlighted snippet |
-
-Technical details: Tokenizer, postings lists decoded from gap + VLong/VInt bytes, BM25 (k1 = 1.2, b = 0.75), repo rank from PageRank, snippet = best line plus or minus two.
-
-### When code changes (4 steps, the demo path)
-
-| Step | Plain sentence | What is shown |
-|---|---|---|
-| 1. Receive the change | "The demo sends the new example function to the server." | The user's function name |
-| 2. Prepare it for search | "Its words are split and counted." | The real tokens and counts |
-| 3. Make it searchable | "The words are added to a small extra index that the server checks together with the main index. It is held in memory for this demo and lost on restart." | The overlay joining the main index |
-| 4. Find the new code | "Searching the name now returns it." | The measured milliseconds |
-
-A separate, static note, **"How the main index is really built,"** shows four small steps: Spark reads the code corpus, splits and counts words, sorts and writes compressed postings (gap + variable-length bytes), and the server loads the index. It is not animated per user action.
-
-### What the walkthrough does not show, on purpose
-
-Ursa today is **one server holding the index in memory**. The walkthrough never draws or names search servers A and B, shards, replicas, a coordinator, a Kafka queue, a cache, or a streaming pipeline, because none exist. Showing them would misdescribe the project.
-
-## Visual design
-
-- System font, generous whitespace, one accent colour, no images, calm tone.
-- No heavy animation. A short fade is fine, and `prefers-reduced-motion` is respected.
-- Accessible: labelled controls, visible focus rings, sufficient contrast, `aria-live` for status text, keyboard-operable stepper.
-- Responsive down to about 420 px.
-- Removed from the default screen: live charts, ranking dropdowns, shard panels, failure buttons. No server-failure demo, since there are no replicas to fail.
+| File | Responsibility |
+|---|---|
+| `index.html` | all static markup, including the dialog |
+| `style.css` | the one stylesheet for the page (a few variables, simple class selectors) |
+| `main.js` | starts the page, collection info from `/api/health` |
+| `api.js` | every request, timeout, cancellation, `describeError()` |
+| `search.js` | `searchCode()`, `renderResults()`, states, filters, Technical details |
+| `demo.js` | `addDemoExample()` and the three stages |
+| `walkthrough.js` | `showWalkthrough()`, the steps as plain arrays of objects, SVG drawing |
+| `results.js`, `dom.js`, `session.js` | one hit's markup, small helpers, what the person has done |
+| `explorer.html`, `explorer.js`, `explorer.css` | the earlier tabbed Search / Pipeline Explorer / Results UI, kept unchanged apart from a link back and `#results` deep link |
 
 ## Where the rest of the work lives
 
@@ -133,7 +105,7 @@ The existing tabbed pages are kept, not deleted. They move to `explorer.html` an
 
 - The server serves only flat file names from the classpath `ui/` folder (letters, digits, `_`, `.`, `-`; extensions html, css, js, svg).
 - Strict content-security policy: `script-src 'self'; style-src 'self'`. No inline styles or scripts, no CDNs, no frameworks. The DOM is built with `createElement` and `textContent`.
-- API used by the UI: `GET /api/search`, `GET /api/related`, `POST /api/explain`, `GET /api/results`, `GET /api/health`, plus the new `POST /api/demo/add` and `GET /api/demo/status` **(planned)**. See `docs/server.md`.
+- API used by the UI: `GET /api/search`, `GET /api/related`, `POST /api/explain`, `GET /api/results`, `GET /api/health`, plus `POST /api/demo/add` and `GET /api/demo/status`. See `docs/server.md`.
 - The public deployment is read-only apart from the in-memory demo overlay, with request-size caps, timeouts and a per-IP rate limit.
 
 ## Honesty rules
@@ -154,9 +126,14 @@ The existing tabbed pages are kept, not deleted. They move to `explorer.html` an
 
 | Piece | Status |
 |---|---|
-| Search, Pipeline Explorer and Results pages (current UI) | Built, verified in Chrome |
-| Search-first landing screen with examples | In progress (planned) |
-| Live-update stepper and `POST /api/demo/add` overlay | In progress (planned) |
-| Illustrated walkthrough popup | In progress (planned) |
-| Tested example queries | To be recorded after the agent verifies them |
+| Search page, examples, results, loading / no-match / error / 429 / timeout states | Built, checked in Chrome (1000, 420, 320 and 160 px wide, no sideways page scroll) |
+| Previous results kept on error; stale responses cancelled | Built, checked (failed refetch keeps 5 hits and shows Retry; two quick example clicks: last wins) |
+| Technical details, Match and Language controls | Built, checked |
+| Add a searchable example (auto name check, collision offer, docId highlight, bounded retry, Back to search) and `POST /api/demo/add` overlay | Built, server tests (45 total) and browser checked |
+| Demo disabled state (`URSA_DEMO_OVERLAY=false`) | Server returns 404 (tested); the disabled button and note are in the code but were not exercised in the browser |
+| Illustrated walkthrough (both flows, Back/Next/Replay, Esc, focus return) | Built, checked in Chrome |
+| `prefers-reduced-motion` | In CSS (dot animation off); not exercised in a browser (the test tool cannot emulate it) |
+| Screen reader pass | Not done; labels, `role=status` / `alert`, native dialog and details are used |
+| Results page (`explorer.html#results`) | Unchanged: names its input on every card, compression headline is 5.27x vs raw longs; no pairs-versus-stripes comparison exists in the recorded files; its generic stat cards (up to 6 per section) were not trimmed |
+| Tested example queries | Recorded above and in `docs/server.md` |
 | Full-corpus demo index and Railway deploy | Waiting on the full-corpus approval and a GitHub repo |

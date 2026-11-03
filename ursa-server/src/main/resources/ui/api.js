@@ -1,0 +1,91 @@
+// Every request to the Ursa server lives here.
+
+const TIMEOUT_MS = 8000;
+
+// Searches and demo requests share one "current" request. Starting a new one cancels the old
+// one, so a slow old answer can never replace a newer one.
+let currentRequest = null;
+
+export function startRequest() {
+  if (currentRequest) currentRequest.abort();
+  currentRequest = new AbortController();
+  return currentRequest.signal;
+}
+
+// True when we cancelled the request ourselves (not a failure to show to the person).
+export function wasCancelled(err) {
+  return err.name === "AbortError";
+}
+
+// fetch with a timeout. Errors get a .status (HTTP code, or "timeout") for describeError().
+async function request(url, options = {}) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TIMEOUT_MS);
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    options.signal.addEventListener("abort", () => controller.abort());
+  }
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    let body = null;
+    try {
+      body = await response.json();
+    } catch (e) {
+      // the body was not JSON; the status check below still reports the problem
+    }
+    if (!response.ok) {
+      const error = new Error(body && body.error ? body.error : "request failed");
+      error.status = response.status;
+      error.retryAfter = response.headers.get("Retry-After");
+      throw error;
+    }
+    return body;
+  } catch (err) {
+    if (timedOut) {
+      const error = new Error("timeout");
+      error.status = "timeout";
+      throw error;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Plain wording for a failed request.
+export function describeError(err) {
+  if (err.status === 429) {
+    return "Too many requests. Try again in about " + (err.retryAfter || "60") + " seconds.";
+  }
+  if (err.status === "timeout") return "The server took too long to answer.";
+  if (err.status === 400) return "That request was not accepted. Try different words.";
+  return "Could not reach the server.";
+}
+
+export function searchApi(query, options = {}) {
+  const mode = options.mode || "and";
+  let url = "/api/search?q=" + encodeURIComponent(query) + "&k=" + (options.k || 8) + "&mode=" + mode;
+  if (options.lang) url += "&lang=" + options.lang;
+  return request(url, { signal: options.signal });
+}
+
+export function healthApi() {
+  return request("/api/health");
+}
+
+export function demoStatusApi() {
+  return request("/api/demo/status");
+}
+
+export function demoAddApi(name, signal) {
+  return request("/api/demo/add", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+    signal
+  });
+}

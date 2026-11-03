@@ -612,3 +612,6 @@ function loadResults() {
     body.appendChild(el("p", { class: "error", text: err.message }));
   });
 }
+
+// deep link from the landing page: /explorer.html#results opens the Results tab
+if (location.hash === "#results") selectTab($("tab-results"));
