@@ -1,0 +1,117 @@
+{
+ "master": "spark://spark-master:7077, workers 172.18.0.6 and 172.18.0.7, 2 cores 2g each",
+ "source": "spark event logs (SparkListenerExecutorAdded, TaskEnd) in data/eventlog plus polls of http://localhost:8080/json/ during runs",
+ "peakCoresUsedPerWorkerWhileAnAppWasActive": {
+  "172.18.0.7": 2,
+  "172.18.0.6": 2
+ },
+ "hdfs": {
+  "liveDatanodes": 2,
+  "fsckAverageBlockReplication": 2.0,
+  "underReplicatedBlocks": 0
+ },
+ "hadoopStripesPMI": "run with 'hadoop jar' in the namenode container, Hadoop local runner (not on the spark cluster), reading/writing hdfs://namenode:8020/ursa; job1 17.3 s, job2 36.7 s, 111770 reduce output records",
+ "applications": [
+  {
+   "app": "app-20261102222852-0000",
+   "job": "BuildIndex streaming",
+   "appSeconds": 71.92,
+   "executorsPerWorkerIp": {
+    "172.18.0.6": 1,
+    "172.18.0.7": 1
+   },
+   "coresPerWorkerIp": {
+    "172.18.0.6": 2,
+    "172.18.0.7": 2
+   },
+   "tasksPerExecutor": {
+    "0": 18,
+    "1": 18
+   }
+  },
+  {
+   "app": "app-20261102223120-0001",
+   "job": "BuildIndex a3",
+   "appSeconds": 59.336,
+   "executorsPerWorkerIp": {
+    "172.18.0.7": 1,
+    "172.18.0.6": 1
+   },
+   "coresPerWorkerIp": {
+    "172.18.0.7": 2,
+    "172.18.0.6": 2
+   },
+   "tasksPerExecutor": {
+    "1": 21,
+    "0": 19
+   }
+  },
+  {
+   "app": "app-20261102223221-0002",
+   "job": "ImportGraph (failed: Wrong FS, fixed)",
+   "appSeconds": 1.917,
+   "executorsPerWorkerIp": {},
+   "coresPerWorkerIp": {},
+   "tasksPerExecutor": {}
+  },
+  {
+   "app": "app-20261102223252-0003",
+   "job": "ImportGraph (failed: Wrong FS, fixed)",
+   "appSeconds": 1.481,
+   "executorsPerWorkerIp": {},
+   "coresPerWorkerIp": {},
+   "tasksPerExecutor": {}
+  },
+  {
+   "app": "app-20261102223348-0004",
+   "job": "ImportGraph",
+   "appSeconds": 15.312,
+   "executorsPerWorkerIp": {
+    "172.18.0.7": 1,
+    "172.18.0.6": 1
+   },
+   "coresPerWorkerIp": {
+    "172.18.0.7": 2,
+    "172.18.0.6": 2
+   },
+   "tasksPerExecutor": {
+    "1": 56,
+    "0": 56
+   }
+  },
+  {
+   "app": "app-20261102223405-0005",
+   "job": "PageRank",
+   "appSeconds": 16.259,
+   "executorsPerWorkerIp": {
+    "172.18.0.7": 1,
+    "172.18.0.6": 1
+   },
+   "coresPerWorkerIp": {
+    "172.18.0.7": 2,
+    "172.18.0.6": 2
+   },
+   "tasksPerExecutor": {
+    "1": 158,
+    "0": 158
+   }
+  },
+  {
+   "app": "app-20261102223423-0006",
+   "job": "ExportTokens",
+   "appSeconds": 10.011,
+   "executorsPerWorkerIp": {
+    "172.18.0.6": 1,
+    "172.18.0.7": 1
+   },
+   "coresPerWorkerIp": {
+    "172.18.0.6": 2,
+    "172.18.0.7": 2
+   },
+   "tasksPerExecutor": {
+    "0": 3,
+    "1": 2
+   }
+  }
+ ]
+}

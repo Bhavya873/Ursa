@@ -33,5 +33,5 @@ for ts in tasks.values():
 print(json.dumps({"app": app, "appSeconds": (end - start) / 1000 if end and start else None,
                   "executors": executors, "tasksPerExecutor": dict(per_exec),
                   "shuffleReadBytes": shuffle_r, "shuffleWriteBytes": shuffle_w,
-                  "numTasks": len(alld), "maxTaskMs": max(alld), "medianTaskMs": statistics.median(alld),
+                  "numTasks": len(alld), "maxTaskMs": max(alld, default=None), "medianTaskMs": statistics.median(alld) if alld else None,
                   "maxStageSkew": max(skews.values()) if skews else None, "stageSkew": skews}))
