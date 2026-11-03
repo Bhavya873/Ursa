@@ -280,6 +280,7 @@ addBtn.addEventListener("click", function () {
             window.UrsaWalk.open("change", { search: window.UrsaLast.search, live: window.UrsaLast.live }, how);
           });
           liveOut.appendChild(el("p", { class: "row" }, [how, again]));
+          card.scrollIntoView({ block: "nearest" });
         });
       });
     })
