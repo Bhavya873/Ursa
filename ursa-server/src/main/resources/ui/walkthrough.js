@@ -259,7 +259,7 @@ async function showIndexSize() {
   const line = document.querySelector("#walk-index");
   try {
     const health = await healthApi();
-    line.textContent = "In the pilot index: " + health.numDocs.toLocaleString("en-US") + " files in " + health.numRepos + " repositories" + ".";
+    line.textContent = "Pilot index: " + health.numDocs.toLocaleString("en-US") + " files in " + health.numRepos + " repositories" + ".";
   } catch (err) {
     line.textContent = "";
   }

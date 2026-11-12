@@ -34,14 +34,16 @@ export function renderHit(hit, highlighted) {
   const heading = el("h3", { text: fileName(hit) });
   let link;
   if (url) {
-    link = el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: "View on GitHub" });
+    link = el("a", { class: "hit-link", href: url, target: "_blank", rel: "noopener noreferrer", text: "View on GitHub" });
   } else {
-    link = el("strong", { class: "temporary", text: "Temporary example (not from a repository)" });
+    link = el("strong", { class: "hit-link temporary", text: "Temporary example (not from a repository)" });
   }
   const article = el("article", { class: highlighted ? "hit highlighted" : "hit", tabindex: "-1" }, [
     heading,
+    el("p", { class: "where" }, [
+      hit.repo + " / ", el("code", { text: hit.path }), " / " + hit.lang
+    ]),
     renderSnippet(hit.snippet),
-    el("p", { class: "where", text: hit.repo + " · " + hit.path + " · " + hit.lang }),
     link
   ]);
   return el("li", {}, [article]);

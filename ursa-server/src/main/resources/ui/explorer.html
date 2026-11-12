@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ursa: code search over a compressed inverted index</title>
+  <title>Ursa explorer</title>
   <meta name="description" content="Search Java and Scala code with BM25 x PageRank ranking, and see how the compressed index is built.">
   <link rel="stylesheet" href="/explorer.css">
 </head>
@@ -12,9 +12,9 @@
   <header class="top">
     <div class="wrap">
       <p class="back"><a href="/">Back to search</a></p>
-      <h1>Ursa pipeline explorer</h1>
-      <p class="tagline">Code search over a gap + variable-length compressed inverted index</p>
-      <p class="badge subset" role="note">Demo running on a subset index (a few dozen permissively licensed Java/Scala repos)</p>
+      <h1>Ursa explorer</h1>
+      <p class="tagline">Code search over a compressed inverted index.</p>
+      <p class="badge subset" role="note">Demo on a small index: a few dozen permissively licensed Java and Scala repos.</p>
       <div class="tabs" role="tablist" aria-label="Sections">
         <button role="tab" id="tab-search" aria-controls="panel-search" aria-selected="true">Search</button>
         <button role="tab" id="tab-pipeline" aria-controls="panel-pipeline" aria-selected="false" tabindex="-1">Pipeline Explorer</button>
@@ -25,6 +25,7 @@
 
   <main id="main" class="wrap">
     <section id="panel-search" role="tabpanel" aria-labelledby="tab-search" class="panel active">
+      <p class="lede">Search the indexed code. Each result shows how its score was made.</p>
       <form id="search-form" class="row" role="search">
         <label for="q" class="sr">Search query</label>
         <input id="q" name="q" type="search" autocomplete="off" placeholder="e.g. getHttpResponse lang:java" required>
@@ -42,7 +43,7 @@
     </section>
 
     <section id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline" class="panel" hidden>
-      <p>Paste some code. The server runs the same tokenizer and postings codec as the batch job and shows every stage. Each non-empty line is treated as one tiny document so postings have real docIds.</p>
+      <p class="lede">How a file becomes an index. Paste some code and the server runs the same tokenizer and postings codec as the batch job, then shows each stage. Each non-empty line counts as one small document.</p>
       <label for="code">Code (max 20 KB)</label>
       <textarea id="code" rows="9" spellcheck="false">class HttpClient {
   Response getHttpResponse(Request request) {
@@ -55,6 +56,7 @@
     </section>
 
     <section id="panel-results" role="tabpanel" aria-labelledby="tab-results" class="panel" hidden>
+      <p class="lede">Benchmark results.</p>
       <div id="results-body" aria-live="polite"></div>
     </section>
   </main>

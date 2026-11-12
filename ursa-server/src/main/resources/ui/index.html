@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Ursa code search</title>
   <meta name="description" content="Search Java and Scala code across open-source repositories.">
   <link rel="stylesheet" href="/style.css">
@@ -10,8 +11,8 @@
 <body>
   <header>
     <h1>Ursa</h1>
-    <p>Search Java and Scala code across open-source repositories.</p>
-    <p id="scope" class="muted">Keyword search across Java and Scala code</p>
+    <p class="lead">Search Java and Scala code from open-source repositories.</p>
+    <p id="scope" class="muted">Finds files that contain your words in code, names and comments.</p>
     <p id="collection" class="muted"></p>
   </header>
 
@@ -25,13 +26,13 @@
     </form>
 
     <p class="examples">
-      Try an example:
-      <button type="button" data-query="rate limiter">Limit requests</button>
-      <button type="button" data-query="loading cache">Cache data</button>
-      <button type="button" data-query="splitter">Split text</button>
+      <span>Examples:</span>
+      <button type="button" class="text" data-query="rate limiter">rate limiter</button>
+      <button type="button" class="text" data-query="loading cache">loading cache</button>
+      <button type="button" class="text" data-query="splitter">splitter</button>
     </p>
 
-    <section aria-labelledby="results-heading">
+    <section id="results-section" aria-labelledby="results-heading">
       <h2 id="results-heading" class="visually-hidden">Results</h2>
       <form id="filters" hidden>
         <fieldset>
@@ -46,7 +47,7 @@
           <label><input type="radio" name="language" value="scala"> Scala</label>
         </fieldset>
       </form>
-      <p id="status" role="status"></p>
+      <p id="status" role="status" aria-live="polite"></p>
       <div id="message" hidden></div>
       <ol id="results"></ol>
       <details id="tech" hidden>
@@ -57,47 +58,54 @@
       </details>
     </section>
 
-    <p class="more">
-      <button type="button" id="example-toggle" aria-expanded="false" aria-controls="example">Add a searchable example</button>
-      <button type="button" id="how-button">How search works</button>
-    </p>
-    <p id="example-note" class="muted"></p>
+    <section class="extra" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add a searchable example</h2>
+      <p class="muted">Add a made-up function and search for it right away. It is temporary and disappears when the server restarts.</p>
+      <p>
+        <button type="button" id="example-toggle" aria-expanded="false" aria-controls="example">Add an example</button>
+      </p>
+      <p id="example-note" class="muted"></p>
 
-    <section id="example" aria-labelledby="example-heading" hidden>
-      <h2 id="example-heading">Add a searchable example</h2>
-      <p class="muted">Temporary example. It is removed when the server restarts.</p>
-      <ol class="stages">
-        <li>
-          <h3>Choose a name</h3>
-          <label for="example-name">Function name</label>
-          <input id="example-name" type="text" autocomplete="off" spellcheck="false" maxlength="41">
-          <p id="name-status" role="status"></p>
-        </li>
-        <li>
-          <h3>Add example</h3>
-          <button type="button" id="example-add" class="primary" disabled>Add example</button>
-        </li>
-        <li>
-          <h3>Find it</h3>
-          <p id="find-status" role="status">After adding, Ursa searches for the example and shows it.</p>
-          <p id="find-metrics"></p>
-          <p id="find-actions"></p>
-        </li>
-      </ol>
+      <div id="example" hidden>
+        <ol class="stages">
+          <li>
+            <h3>Choose a name</h3>
+            <label for="example-name">Function name</label>
+            <input id="example-name" type="text" autocomplete="off" spellcheck="false" maxlength="41">
+            <p id="name-status" role="status" aria-live="polite"></p>
+          </li>
+          <li>
+            <h3>Add it</h3>
+            <button type="button" id="example-add" class="primary" disabled>Add example</button>
+          </li>
+          <li>
+            <h3>Find it</h3>
+            <p id="find-status" role="status" aria-live="polite">After you add it, Ursa searches for it and shows the result.</p>
+            <p id="find-metrics"></p>
+            <p id="find-actions"></p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="extra" aria-labelledby="how-heading">
+      <h2 id="how-heading">How search works</h2>
+      <p class="muted">A short step-by-step picture of what happens when you search.</p>
+      <p><button type="button" id="how-button">How search works</button></p>
     </section>
   </main>
 
-  <footer class="muted">
-    <p><a href="/explorer.html">Pipeline Explorer</a> &middot; <a href="/explorer.html#results">Benchmark results</a></p>
-    <p>Every result links to its source repository; check the license there before reuse.</p>
+  <footer>
+    <p><a href="/explorer.html">Pipeline explorer</a> &middot; <a href="/explorer.html#results">Benchmark results</a></p>
+    <p class="muted">Every result links to its source repository. Check the license there before you reuse code.</p>
   </footer>
 
   <dialog id="walkthrough" aria-labelledby="walk-heading">
     <div class="dialog-top">
-      <h2 id="walk-heading">Illustrated walkthrough</h2>
+      <h2 id="walk-heading">How search works</h2>
       <button type="button" id="walk-close">Close</button>
     </div>
-    <p class="muted">An illustration of how Ursa works, not a live view of the server.</p>
+    <p class="muted">An illustration, not a live view of the server.</p>
     <p id="walk-context"></p>
     <ol id="walk-steps"></ol>
     <div id="walk-diagram" aria-hidden="true"></div>
@@ -116,7 +124,7 @@
     </p>
     <section id="walk-built" aria-labelledby="built-heading" hidden>
       <h3 id="built-heading">How the main index is really built</h3>
-      <p class="muted">A separate offline job, not part of the demo.</p>
+      <p class="muted">A separate offline job, not part of this demo.</p>
       <ol id="built-steps"></ol>
     </section>
     <p id="walk-index" class="muted"></p>

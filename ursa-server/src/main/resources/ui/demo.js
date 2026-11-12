@@ -68,7 +68,7 @@ async function checkName() {
   addButton.disabled = true;
   clear(nameStatus);
   if (!NAME_PATTERN.test(name)) {
-    nameStatus.textContent = "Use 3 to 41 letters, digits or underscores, starting with a letter.";
+    nameStatus.textContent = "Use 3 to 41 letters, digits or underscores. Start with a letter.";
     return;
   }
   if (nameCheck) nameCheck.abort();
@@ -79,9 +79,9 @@ async function checkName() {
     if (res.total === 0) {
       nameIsFree = true;
       addButton.disabled = false;
-      nameStatus.textContent = "Name is free.";
+      nameStatus.textContent = "This name is available.";
     } else {
-      offerFreshName("That name is already used.");
+      offerFreshName("That name is already taken.");
     }
   } catch (err) {
     if (wasCancelled(err)) return;
@@ -120,8 +120,8 @@ async function addDemoExample() {
       offerFreshName("That name was just taken.");
       findStatus.textContent = "Nothing was added.";
     } else {
-      findStatus.textContent = "Error: " + describeError(err);
-      addRetryButton("Retry", addDemoExample);
+      findStatus.textContent = "Could not add it. " + describeError(err);
+      addRetryButton("Try again", addDemoExample);
     }
     addButton.disabled = !NAME_PATTERN.test(name);
     return;
@@ -148,17 +148,17 @@ async function findExample(name, added, started) {
       }
       if (attempt < MAX_TRIES) await pause(RETRY_DELAY_MS, signal);
     }
-    findStatus.textContent = "The example was added, but it did not show up in the search.";
+    findStatus.textContent = "The example was added, but the search did not find it yet.";
   } catch (err) {
     if (wasCancelled(err)) return;
-    findStatus.textContent = "Error: " + describeError(err);
+    findStatus.textContent = "Search failed. " + describeError(err);
   }
   addRetryButton("Retry search", () => findExample(name, added, started));
 }
 
 function showFound(name, added, started, res) {
   showExampleResult(res, added.docId);
-  findStatus.textContent = "Success: your example was added and found. It is highlighted in the results.";
+  findStatus.textContent = "Done. Your example was added and found. It is highlighted in the results.";
   // measured in the browser: from clicking Add until the result is on screen
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const browserMs = performance.now() - started;
@@ -166,7 +166,7 @@ function showFound(name, added, started, res) {
     clear(findMetrics);
     findMetrics.append(
       "Added and found in ", el("strong", { text: formatMs(browserMs) }),
-      " (measured in your browser, including the network round trip). The server itself needed ",
+      " in your browser, including the network. The server took ",
       el("strong", { text: formatMs(added.tookMs) }), " to add it."
     );
   }));

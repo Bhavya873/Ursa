@@ -59,6 +59,7 @@ export async function searchCode(query) {
   filters.hidden = false;
   message.hidden = true;
   status.textContent = "Searching…";
+  if (resultList.children.length) resultList.classList.add("loading");
   try {
     const res = await searchApi(query, { mode, lang: language, signal });
     session.search = { query, res };
@@ -68,8 +69,8 @@ export async function searchCode(query) {
     if (wasCancelled(err)) return;
     resultList.classList.remove("loading");
     // earlier results stay on screen; the error is shown next to them
-    showMessage("error", "Error: " + describeError(err), "Retry", () => searchCode(query));
-    status.textContent = resultList.children.length ? "The results below are from your previous search." : "";
+    showMessage("error", "Search failed. " + describeError(err), "Try again", () => searchCode(query));
+    status.textContent = resultList.children.length ? "The results below are from your earlier search." : "";
   }
 }
 
@@ -94,7 +95,7 @@ function renderResults(res) {
   howButton.textContent = "How this search worked";
 
   if (res.hits.length === 0) {
-    showMessage("empty", "No matches. Try fewer words.", "Edit search", () => {
+    showMessage("empty", "No files matched. Try fewer words, or choose Any word.", "Edit search", () => {
       queryInput.focus();
       queryInput.select();
     });
@@ -103,8 +104,8 @@ function renderResults(res) {
   }
 
   const shown = res.hits.length;
-  const count = shown < res.total ? "Showing " + shown + " of " + res.total + " matching files" : "Showing " + plural(shown, "result");
-  status.append(count + ". Search processing time: ", el("strong", { text: formatMs(res.tookMs) }));
+  const count = shown < res.total ? "Showing " + shown + " of " + res.total + " matching files" : plural(shown, "result");
+  status.append(count + ". Search time: ", el("strong", { text: formatMs(res.tookMs) }));
   for (const hit of res.hits) {
     resultList.append(renderHit(hit, false));
   }
@@ -118,7 +119,7 @@ export function showExampleResult(res, docId) {
   clear(status);
   filters.hidden = true;
   technical.hidden = true;
-  status.textContent = "Search result for your temporary example:";
+  status.textContent = "Your temporary example is highlighted below.";
   for (const hit of res.hits) {
     resultList.append(renderHit(hit, hit.docId === docId));
   }
@@ -143,7 +144,7 @@ export function restoreSearch() {
 function renderTechnicalDetails(res) {
   const modeName = res.mode === "and" ? "all words" : "any word";
   document.querySelector("#tech-summary").textContent = "Words searched: " + res.terms.join(", ") + " (" + modeName + "). "
-    + res.total + " matching files. Search processing time is measured inside the server and does not include the network.";
+    + res.total + " matching files. Search time is measured inside the server and does not include the network.";
 
   const table = document.querySelector("#tech-table");
   clear(table);

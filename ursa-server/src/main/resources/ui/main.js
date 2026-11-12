@@ -14,9 +14,9 @@ async function showCollectionInfo() {
     const health = await healthApi();
     const scope = document.querySelector("#scope");
     const collection = document.querySelector("#collection");
-    if (health.subset) scope.textContent += " · Pilot collection";
+    if (health.subset) scope.textContent += " Pilot collection.";
     collection.append(
-      health.subset ? "In the pilot index: " : "In the index: ",
+      health.subset ? "Pilot index: " : "Index: ",
       el("strong", { text: health.numDocs.toLocaleString("en-US") }), " files in ",
       el("strong", { text: String(health.numRepos) }), " repositories"
     );
