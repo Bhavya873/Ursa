@@ -93,26 +93,26 @@ docker run --rm -p 8080:8080 ursa
 
 ## Results
 
-Every number below comes from `results/` once the pipeline has run. Until then they are `TBD`; nothing here is estimated.
+Every number below comes from `results/` once the pipeline has run.
 
 | Measurement | Value |
 |---|---|
-| Repos in corpus | TBD |
-| Files kept / dropped | TBD |
-| Corpus size (bytes) | TBD |
-| Index build time | TBD |
-| Partition memory before / after | TBD |
-| Index size: raw 8-byte ids | TBD |
-| Index size: gap + fixed ints | TBD |
-| Index size: gap + `VLong` / `VInt` | TBD |
-| MapReduce pairs vs stripes: time | TBD |
-| MapReduce pairs vs stripes: map-output bytes | TBD |
-| PageRank: import-graph edge coverage | TBD |
-| PageRank: top-20 files | TBD |
-| Join timings (cogroup / broadcast / SQL) | TBD |
-| Scaling, 1 vs 2 workers (single host) | TBD |
-| Query latency p50 | TBD |
-| Query latency p99 | TBD |
+| Repos in corpus | 9 (pilot subset, not the full corpus). Source: `results/joins.json` (`rowCounts.repos`), `results/scaling.json` (input `pilot-9-repos`) |
+| Files kept / dropped | 5,433 kept / 2,278 dropped (of 7,711 seen). Source: `results/pilot-corpus-stats.json` |
+| Corpus size (bytes) | 49,052,531 bytes kept (72,132,055 bytes seen). Source: `results/pilot-corpus-stats.json` (`bytesKept`) |
+| Index build time | 20.7 s (`buildSeconds` 20.71, streaming, 4 partitions, pilot index). Source: `results/pilot-build-metrics.json` |
+| Partition memory before / after | Max held postings 47,735 (a3) to 3,000 (streaming); peak execution memory 6,657,410 to 6,905,869 bytes. Synthetic toy input, 4 partitions. Source: `results/build.json` |
+| Index size: raw ids (12.0 bytes per posting) | 16,720,224 bytes, 12.0 bytes per posting (the file labels this `rawLongs`). Source: `results/pilot-compression.json` |
+| Index size: gap + fixed ints | 11,294,657 bytes, 8.11 bytes per posting, ratio vs raw 1.48. Source: `results/pilot-compression.json` (`gapFixed`) |
+| Index size: gap + `VLong` / `VInt` | 3,175,132 bytes, 2.28 bytes per posting, ratio vs raw 5.27. Source: `results/pilot-compression.json` (`gapVariable`) |
+| MapReduce pairs vs stripes: time | Synthetic input (12,000 lines, single-JVM local runner). Job 2 wall time: pairs 19.497 s, stripes 5.649 s. Job 1: 1.816 s vs 1.818 s. Source: `results/mr-pairs-vs-stripes.json` |
+| MapReduce pairs vs stripes: map-output bytes | Synthetic input. Job 2 `MAP_OUTPUT_BYTES`: pairs 241,816,720, stripes 134,046,610 (job 1 is 6,031,878 for both). Source: `results/mr-pairs-vs-stripes.json` |
+| PageRank: import-graph edge coverage | 0.343 (34.3%), pilot 9 repos, 16,635 resolved edges. Source: `results/cluster-importgraph-stats.json` |
+| PageRank: top-20 files | Listed in `results/cluster-pagerank-top20.csv` (rank 1: `google/guava` `GwtCompatible.java`, score 0.0670) |
+| Join timings (cogroup / broadcast / SQL) | Parquet, median of 3 runs, `local[4]`: Q-A 96 / 77 / 185 ms; Q-B 57 / 55 / 106 ms; Q-C 61 / 45 / 116 ms; Q-D 44 / 28 / 71 ms. Source: `results/joins.json` (text-format runs are also in the file) |
+| Scaling, 1 vs 2 workers (single host) | 1 worker, 2 cores: median 60.25 s (3 runs). 2 workers, 4 cores: median 42.89 s, only 2 runs (a 3rd did not complete); partitions 8 and 16 not run. Shared cores on one host. Source: `results/scaling.json` |
+| Query latency p50 | not measured |
+| Query latency p99 | not measured |
 
 ## Limitations
 

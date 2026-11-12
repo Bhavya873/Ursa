@@ -31,6 +31,8 @@ What was actually run and observed. Numbers here come from real runs.
 
 ## 2026-11-02: pilot run on 9 real repos (end to end, local Spark)
 Repos: guava, commons-lang, commons-io, commons-collections, jackson-core, scopt, cats, timber, slf4j (99 MB cloned). Ran with `scripts/run-local.sh`, no cluster.
+
+Note (2026-11-12): the pilot files cited from `data/` have copies in `results/`: `results/pilot-compression.json`, `results/pilot-corpus-stats.json` and `results/pilot-pmi-metrics.json` are byte-for-byte copies of the `data/pilot-*.json` files. `results/pilot-build-metrics.json` and `results/pilot-index-stats.json` exist in `results/` only (no `data/` counterpart). No number in this section was changed.
 - corpus: 7,711 files seen, 5,433 kept (49 MB), 1,326 exact duplicates dropped (`data/pilot-corpus-stats.json`).
 - index: 5,433 docs, 147,841 terms, 1,393,352 postings; streaming build 20.7 s.
 - compression (real index): raw 12.0 B/posting, gap+fixed 8.11, gap+VLong/VInt 2.28 B/posting (5.27x smaller than raw).
@@ -65,3 +67,14 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - qemu segfaults at container start: namenode and datanode1 each exited with code 139/1 (`envtoconf.py` / `touch` segfault) on first `cluster-up.sh`; `docker restart` fixed them. datanode1 then spun at 200-290% CPU for minutes and needed another restart.
 - Mid scaling run, the namenode went to a 200% CPU spin and `hdfs dfs -cat` hung; after `docker restart` it still did not answer for 20+ minutes. The remaining scaling runs (the 3rd run of 2w-p4, partitions 8 and 16) were not completed. In-partition aggregation on/off is not exposed by BuildIndex, so not measured.
 - Colima clock is UTC; container timestamps differ from host time by 5 hours.
+
+## 2026-11-12: open problems (status at this date)
+
+Checked against the repo on this date. Nothing below has been fixed.
+
+- **Scaling run incomplete.** `results/scaling.json`: 1w-2c-p4 has 3 runs; 2w-4c-p4 has only 2 runs. Partitions 8 and 16 were not run. In-partition aggregation on/off is not exposed by BuildIndex and was not measured. The namenode stopped answering after the 5th timed run.
+- **No query latency percentiles.** No p50 or p99 appears in `results/`, `docs/` or `UI.md`. The only query timings are the single pilot warm and first-query figures in the 2026-11-02 section.
+- **No deployed URL.** The Railway deploy is deferred (see `docs/DECISIONS.md`, 2026-11-12).
+- **Event log absent locally.** `data/eventlog` does not exist on this machine. `scripts/submit.sh` writes the Spark event log there, so `results/cluster-proof.json` cannot be re-derived from it here.
+- **`mvn test` fails on JDK 27.** Hadoop's `Subject.getSubject` throws `UnsupportedOperationException`. Reported from a local run; not reproduced in this entry. Run Maven through `scripts/mvn.sh`, which uses JDK 17.
+- **No LICENSE file.** The repository root has no LICENSE file. `UI.md` mentions a licence note in the footer and says snippets come from permissively licensed repositories.

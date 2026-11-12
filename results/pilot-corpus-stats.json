@@ -1,0 +1,14 @@
+{
+  "filesSeen": 7711,
+  "filesKept": 5433,
+  "bytesSeen": 72132055,
+  "bytesKept": 49052531,
+  "filesDropped": {
+    "binary": 1,
+    "duplicate": 1326,
+    "excludedDir": 21,
+    "generated": 2,
+    "minified": 1,
+    "otherExtension": 927
+  }
+}

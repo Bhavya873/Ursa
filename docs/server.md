@@ -36,7 +36,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
   - `build-metrics` / `build`: single run (`{strategy, buildSeconds, ...}`) as stat cards, or `{input, runs:[{strategy, wallSeconds, metrics}]}` as a side-by-side table.
   - `importgraph-stats`: stat cards plus a note that external imports count against coverage.
   - `mr-*`: `{tool, job1, job2}` as stat cards; `{input, pairs:{...}, stripes:{...}}` (as in `mr-pairs-vs-stripes`) as side-by-side bars of job 2 wall seconds, MAP_OUTPUT_RECORDS and MAP_OUTPUT_BYTES. Comparison is per file only, never across files with different inputs.
-  - `scaling` (optional, shape defined here): `{"input": "...", "runs": [{"workers": 1, "cores": 4, "medianSeconds": 42.1, "runsSeconds": [43.0, 42.1, 41.5]}]}` drawn as a line chart of seconds vs workers with a "single host, shared cores" caveat.
+  - `scaling` (optional, shape defined here; the example below is an illustrative shape, not a measurement): `{"input": "...", "runs": [{"workers": 1, "cores": 4, "medianSeconds": 42.1, "runsSeconds": [43.0, 42.1, 41.5]}]}` drawn as a line chart of seconds vs workers with a "single host, shared cores" caveat.
   Every card is labelled with the file's `input` value (or "not recorded in file"). A file whose shape does not match its view falls back to the generic table. `scripts/dev-results-ui.sh [index-dir]` serves the UI on port 8097 for checking.
 - `GET /api/health` : `{status, numDocs, numTerms, numRepos, generation, subset}` (`numRepos` = distinct repos in `docs.tsv`).
 - `POST /api/demo/add` `{"name":"<identifier>"}` : demo only, see below. `GET /api/demo/status` : `{enabled, overlayDocs, max}`.

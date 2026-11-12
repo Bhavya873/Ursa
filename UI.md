@@ -1,6 +1,6 @@
 # Ursa UI and demo
 
-Status: built and checked in Chrome on branch `simple-ui` (not merged). Anything shown with a number is measured in the browser or returned by the API, not illustrated.
+Status: built and checked in Chrome on branch `simple-ui`, merged into `main` (merge commit d05521a). Anything shown with a number is measured in the browser or returned by the API, not illustrated.
 
 ## Goal
 
@@ -38,7 +38,7 @@ Rejected: `retry` (top hits `Striped64`, `LongAdder`), `backoff` (no matches), `
 
 A plain list with dividers. Each result: the **file name** (heading), the **code snippet** with matching words highlighted (the visual focus, in its own horizontally scrolling box), then small muted `repository . path . language`, then **View on GitHub** (`https://github.com/<repo>/blob/HEAD/<path>`, new tab, `rel="noopener noreferrer"`). Temporary examples show the bold label "Temporary example (not from a repository)" instead of a link.
 
-Above the list: "Showing 8 of 42 matching files" (or "Showing 5 results" when all are shown; `total` is the API's real count) and **Search processing time: N ms** (`tookMs`, measured inside the server, so it excludes the network; the caveat is in Technical details).
+Above the list: "Showing 8 of 42 matching files" (or "Showing 5 results" when all are shown; `total` is the API's real count) and **Search time: N ms** (`tookMs`, measured inside the server, so it excludes the network; the caveat is in Technical details).
 
 States, each visually distinct and with a next action:
 
@@ -92,7 +92,7 @@ Plain ES modules (no classes, no framework), one stylesheet, flat file names (th
 | `demo.js` | `addDemoExample()` and the three stages |
 | `walkthrough.js` | `showWalkthrough()`, the steps as plain arrays of objects, SVG drawing |
 | `results.js`, `dom.js`, `session.js` | one hit's markup, small helpers, what the person has done |
-| `explorer.html`, `explorer.js`, `explorer.css` | the earlier tabbed Search / Pipeline Explorer / Results UI, kept unchanged apart from a link back and `#results` deep link |
+| `explorer.html`, `explorer.js`, `explorer.css` | the earlier tabbed Search / Pipeline Explorer / Results UI, restyled to match the landing page (same plain tokens, no animations, dark mode via `prefers-color-scheme`); functionality unchanged |
 
 ## Where the rest of the work lives
 
@@ -104,7 +104,7 @@ The existing tabbed pages are kept, not deleted. They move to `explorer.html` an
 ## Technical constraints
 
 - The server serves only flat file names from the classpath `ui/` folder (letters, digits, `_`, `.`, `-`; extensions html, css, js, svg).
-- Strict content-security policy: `script-src 'self'; style-src 'self'`. No inline styles or scripts, no CDNs, no frameworks. The DOM is built with `createElement` and `textContent`.
+- Strict content-security policy: `default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:`. No inline styles or scripts, no CDNs, no frameworks. The DOM is built with `createElement` and `textContent`.
 - API used by the UI: `GET /api/search`, `GET /api/related`, `POST /api/explain`, `GET /api/results`, `GET /api/health`, plus `POST /api/demo/add` and `GET /api/demo/status`. See `docs/server.md`.
 - The public deployment is read-only apart from the in-memory demo overlay, with request-size caps, timeouts and a per-IP rate limit.
 
@@ -134,6 +134,6 @@ The existing tabbed pages are kept, not deleted. They move to `explorer.html` an
 | Illustrated walkthrough (both flows, Back/Next/Replay, Esc, focus return) | Built, checked in Chrome |
 | `prefers-reduced-motion` | In CSS (dot animation off); not exercised in a browser (the test tool cannot emulate it) |
 | Screen reader pass | Not done; labels, `role=status` / `alert`, native dialog and details are used |
-| Results page (`explorer.html#results`) | Unchanged: names its input on every card, compression headline is 5.27x vs raw longs; no pairs-versus-stripes comparison exists in the recorded files; its generic stat cards (up to 6 per section) were not trimmed |
+| Results page (`explorer.html#results`) | Unchanged: names its input on every card, compression headline cites `results/pilot-compression.json` (5.27x vs raw longs on the pilot index); `results/compression.json` is the toy index (5.486x); a pairs-versus-stripes comparison is in `results/mr-pairs-vs-stripes.json`, built from synthetic input; its generic stat cards (up to 6 per section) were not trimmed |
 | Tested example queries | Recorded above and in `docs/server.md` |
 | Full-corpus demo index and Railway deploy | Waiting on the full-corpus approval and a GitHub repo |

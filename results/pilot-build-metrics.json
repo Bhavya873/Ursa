@@ -1,0 +1,1 @@
+{"strategy":"streaming","partitions":4,"buildSeconds":20.708853584,"maxHeldPostings":5412,"peakExecutionMemoryBytes":57185098,"shuffleWriteBytes":31833901,"numDocs":5433,"numTerms":147841}

@@ -1,0 +1,1 @@
+{"input":"data/pilot-index","numTerms":147841,"numPostings":1393352,"formats":{"rawLongs":{"bytes":16720224,"bytesPerPosting":12.0,"ratioVsRaw":1.0},"gapFixed":{"bytes":11294657,"bytesPerPosting":8.106104559364756,"ratioVsRaw":1.4803658048225812},"gapVariable":{"bytes":3175132,"bytesPerPosting":2.278772341805947,"ratioVsRaw":5.265993350827619}}}
