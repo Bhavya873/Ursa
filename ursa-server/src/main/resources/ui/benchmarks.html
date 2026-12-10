@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmarks - ursa</title>
+  <meta name="description" content="Measured results for the Ursa index build, compression, MapReduce, joins and query latency.">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/benchmarks.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/">ursa</a>
+      <form id="search-form" class="search" role="search" action="/" method="get">
+        <div class="field">
+          <input id="q" type="text" name="q" aria-label="Search code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200">
+        </div>
+        <button type="submit" class="visually-hidden" tabindex="-1">Search</button>
+      </form>
+      <nav aria-label="Pages">
+        <a href="/">Search</a>
+        <a href="/how.html">How it works</a>
+        <a href="/benchmarks.html" aria-current="page">Benchmarks</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <h1>Benchmarks</h1>
+    <p class="secondary lead">Every number on this page is read from the result files the server holds. Each section says what was measured and what limits it.</p>
+    <p id="status" class="note" role="status">Loading results.</p>
+    <nav id="contents" aria-label="Contents" hidden></nav>
+    <div id="sections"></div>
+  </main>
+
+  <footer class="page footer muted small">
+    <p>Results link to their source repositories. Check each licence before reuse.</p>
+  </footer>
+
+  <script type="module" src="/benchmarks.js"></script>
+</body>
+</html>

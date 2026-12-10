@@ -68,7 +68,12 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(json(b1)("related").asInstanceOf[Seq[_]].size == 2)
     val (c2, b2) = request("GET", "/api/results")
     assert(c2 == 200)
-    assert(Json.parse(b2).asInstanceOf[Seq[_]].size == 1)
+    val items = Json.parse(b2).asInstanceOf[Seq[Map[String, Any]]]
+    assert(items.size == 2)
+    assert(items.map(_("file")).toSet == Set("compression.json", "top.csv"))
+    val csv = items.find(_("file") == "top.csv").get
+    assert(csv("name") == "top.csv")
+    assert(csv("data").asInstanceOf[Map[String, Any]]("csv").asInstanceOf[String].startsWith("rank,name"))
   }
 
   test("explain") {

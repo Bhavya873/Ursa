@@ -1,0 +1,27 @@
+/* Benchmarks page only. Shares tokens and table styles with style.css. */
+.lead { margin-top: var(--s2); max-width: 44rem; }
+#status:empty { display: none; }
+
+#contents { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin-top: var(--s4); padding-bottom: var(--s4); border-bottom: 1px solid var(--border); }
+
+.bench { padding: var(--s5) 0 var(--s4); border-bottom: 1px solid var(--border); scroll-margin-top: var(--s3); }
+.bench:target h2 { text-decoration: underline; text-underline-offset: 4px; }
+.bench .finding { margin-top: var(--s1); color: var(--text); max-width: 48rem; }
+.bench .missing { margin-top: var(--s1); }
+.bench .tablewrap { margin-top: var(--s3); overflow-x: auto; }
+.bench table.data { min-width: 28rem; }
+.bench table.data th[scope="row"] { color: var(--text); font-size: inherit; }
+.bench .source { margin-top: var(--s2); max-width: 48rem; }
+
+/* bars: widths are set from script */
+.bars { margin-top: var(--s3); display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: var(--s2) var(--s3); align-items: center; max-width: 44rem; }
+.bars .label { color: var(--secondary); }
+.bars .track { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.bars .barwrap { flex: 1 1 auto; min-width: 0; }
+.bars .bar { height: 12px; background: var(--accent); border-radius: 1px; min-width: 2px; }
+.bars .value { flex: none; font-family: var(--font-mono); font-size: 13px; }
+
+@media (max-width: 40rem) {
+  .bars { grid-template-columns: 1fr; gap: 0; }
+  .bars .track { margin-bottom: var(--s2); }
+}
