@@ -43,32 +43,36 @@ function table(node, headers, rows, monoColumns) {
   node.append(el("thead", {}, [head]), el("tbody", {}, body));
 }
 
+const MAX_ROWS = 40;
+
 function show(res) {
-  const terms = res.terms;
   const totals = res.totals;
+  const detail = new Map(res.terms.map((t) => [t.term, t]));
+  const counts = new Map(res.termFrequencies.map((t) => [t.term, t.tf]));
+  // Terms with full detail come first, in the API's order (most lines first), then the rest by count.
+  const order = res.terms.map((t) => t.term).concat(res.termFrequencies.map((t) => t.term).filter((t) => !detail.has(t)));
+  const shown = order.slice(0, MAX_ROWS);
 
   document.querySelector("#tokens-intro").textContent =
     plural(res.tokenCount, "token") + " from " + plural(res.lineCount, "non-empty line") + ", " + plural(res.termCount, "distinct term")
-    + ". Identifiers are split on camelCase, underscores and digits, and the whole identifier is kept too."
-    + (res.termFrequencies.length < res.termCount ? " The table shows the " + res.termFrequencies.length + " most frequent terms." : "");
-  table(document.querySelector("#tokens-table"),
-    [{ text: "Term" }, { text: "Count", num: true }],
-    res.termFrequencies.map((t) => [t.term, t.tf]), [0]);
+    + ". Identifiers are split on camelCase, underscores and digits, and the whole identifier is kept too.";
 
-  document.querySelector("#postings-intro").textContent =
-    "Each term maps to a list of (docId, tf) pairs sorted by docId, where tf is how often the term appears in that line."
-    + (terms.length < totals.terms ? " Showing " + terms.length + " of " + totals.terms + " terms, those in the most lines first." : "");
-  table(document.querySelector("#postings-table"),
-    [{ text: "Term" }, { text: "Lines", num: true }, { text: "Postings (docId, tf)" }],
-    terms.map((t) => [t.term, t.df, t.postings.map((p) => "(" + p.docId + ", " + p.tf + ")").join(" ")]), [0, 2]);
+  const note = [];
+  if (shown.length < res.termCount) note.push("Showing " + shown.length + " of " + res.termCount + " terms.");
+  if (res.terms.length < shown.length) note.push("The server returns postings, gaps and bytes for the " + res.terms.length + " terms found in the most lines; the rest show a dash.");
+  document.querySelector("#table-note").textContent = note.join(" ");
 
-  table(document.querySelector("#gaps-table"),
-    [{ text: "Term" }, { text: "docIds" }, { text: "Gaps" }],
-    terms.map((t) => [t.term, t.postings.map((p) => p.docId).join(" "), t.gaps.join(" ")]), [0, 1, 2]);
-
-  table(document.querySelector("#bytes-table"),
-    [{ text: "Term" }, { text: "Bytes (hex)" }, { text: "Size", num: true }],
-    terms.map((t) => [t.term, t.hex, t.sizes.gapVariable + " B"]), [0, 1]);
+  const dash = "–";
+  table(document.querySelector("#explain-table"),
+    [{ text: "Term" }, { text: "Count", num: true }, { text: "Postings (docId, tf)" }, { text: "Gaps" }, { text: "Bytes (hex)" }, { text: "Size", num: true }],
+    shown.map((term) => {
+      const t = detail.get(term);
+      return [term, counts.has(term) ? counts.get(term) : dash,
+        t ? t.postings.map((p) => "(" + p.docId + ", " + p.tf + ")").join(" ") : dash,
+        t ? t.gaps.join(" ") : dash,
+        t ? t.hex : dash,
+        t ? t.sizes.gapVariable + " B" : dash];
+    }), [0, 2, 3, 4]);
 
   const saved = totals.rawLongs > 0 ? Math.round((1 - totals.gapVariable / totals.rawLongs) * 100) : 0;
   document.querySelector("#size-line").textContent =
