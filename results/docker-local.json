@@ -1,24 +1,24 @@
 {
   "input": "corpus-40-repos",
   "date": "2026-12-10",
-  "imageSizeBytes": 204724393,
+  "imageSizeBytes": 204725445,
   "imageDiskUsageDockerImages": "667MB",
-  "indexUnpackedBytes": 64232652,
+  "indexUnpackedBytes": 64235894,
   "health": {
     "numDocs": 21012,
     "numRepos": 40
   },
   "memoryMiB": {
-    "idle": 335.4,
-    "maxSampled": 380.4,
-    "samples": 3
+    "idle": 330.7,
+    "maxSampled": 388,
+    "samples": 2
   },
   "serverTookMs": {
     "queries": 153,
     "passes": 3,
-    "p50": 18.337704,
-    "p95": 56.265474,
-    "max": 371.150473
+    "p50": 16.987947,
+    "p95": 51.099044,
+    "max": 320.538503
   },
   "outOfMemoryErrorsInLogs": 0,
   "note": "over HTTP inside Docker on colima, one run"

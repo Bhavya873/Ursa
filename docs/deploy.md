@@ -33,16 +33,16 @@ Run on 2026-12-10 with the `corpus-40-repos` index, over HTTP inside Docker on c
 
 | What | Value |
 |---|---|
-| Image size, `docker image inspect` (`imageSizeBytes`) | 204,724,393 bytes |
+| Image size, `docker image inspect` (`imageSizeBytes`) | 204,725,445 bytes |
 | Image size, `docker images` (`imageDiskUsageDockerImages`) | 667MB |
-| Unpacked index size (`indexUnpackedBytes`) | 64,232,652 bytes |
+| Unpacked index size (`indexUnpackedBytes`) | 64,235,894 bytes |
 | `/api/health` (`health`) | `numDocs` 21012, `numRepos` 40 |
-| Container memory, idle after start (`memoryMiB.idle`) | 335.4 MiB |
-| Highest sampled memory (`memoryMiB.maxSampled`, 3 samples) | 380.4 MiB |
+| Container memory, idle after start (`memoryMiB.idle`) | 330.7 MiB |
+| Highest sampled memory (`memoryMiB.maxSampled`, 2 samples) | 388.0 MiB |
 | `OutOfMemoryError` in logs (`outOfMemoryErrorsInLogs`) | 0 |
-| Server-reported `tookMs`, 153 requests (`serverTookMs`) | p50 18.3 ms, p95 56.3 ms, max 371.2 ms |
+| Server-reported `tookMs`, 153 requests (`serverTookMs`) | p50 17.0 ms, p95 51.1 ms, max 320.5 ms |
 
-The two image sizes measure different things: `docker image inspect` reports the compressed content size on this containerd image store, `docker images` the unpacked disk usage. Memory is `docker stats` sampled about once a second; only 3 samples fit in the query run, so the maximum is not an exact peak RSS. The `tookMs` figures are server-side times from one run in a VM, not a benchmark result.
+The two image sizes measure different things: `docker image inspect` reports the compressed content size on this containerd image store, `docker images` the unpacked disk usage. Memory is `docker stats` sampled about once a second; only 2 samples fit in the query run, so the maximum is not an exact peak RSS. The `tookMs` figures are server-side times from one run in a VM, not a benchmark result.
 
 With the default rate limit the same run would get HTTP 429 after 120 requests from one client IP, which is why the script raises it.
 
