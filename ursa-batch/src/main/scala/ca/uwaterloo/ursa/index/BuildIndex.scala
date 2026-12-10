@@ -202,9 +202,16 @@ object BuildIndex {
         offset += member.length
       })
     } finally {
-      tsvOut.close()
-      binOut.close()
-      idxOut.close()
+      //close all three even when one close throws
+      try {
+        tsvOut.close()
+      } finally {
+        try {
+          binOut.close()
+        } finally {
+          idxOut.close()
+        }
+      }
     }
   }
 

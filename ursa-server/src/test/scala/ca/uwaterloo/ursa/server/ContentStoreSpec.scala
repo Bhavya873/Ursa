@@ -50,6 +50,24 @@ class ContentStoreSpec extends AnyFunSuite {
     assert(CompressContent.parseIndexDir(Array("--other")).isEmpty)
   }
 
+  test("a truncated or corrupt content.bin gives no text, the hit stays without a snippet") {
+    val dir = FixtureIndex.create(FixtureIndex.tempDir())
+    val bin = new File(dir, "content.bin")
+    val bytes = Files.readAllBytes(bin.toPath)
+    Files.write(bin.toPath, bytes.take(bytes.length / 2))
+    val store = IndexStore.load(dir)
+    //the last doc lies past the cut, the first one is still whole or cut, either way nothing throws
+    FixtureIndex.docs.foreach(d => store.content(d.docId))
+    assert(store.content(FixtureIndex.docs.last.docId).isEmpty)
+    val hits = new Searcher(store, 1.0).search("token", 10, "or").hits
+    assert(hits.nonEmpty)
+    assert(hits.exists(_.snippet.isEmpty))
+
+    //garbage bytes in the first member is a ZipException
+    Files.write(bin.toPath, new Array[Byte](bytes.length))
+    assert(IndexStore.load(dir).content(FixtureIndex.docs.head.docId).isEmpty)
+  }
+
   test("searcher hits and snippets are identical with the compressed and the plain index") {
     val queries = Seq("http", "http response", "token", "getHttpResponse", "map", "lang:java token", "nothingmatches")
     queries.foreach { q =>

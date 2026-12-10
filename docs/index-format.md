@@ -6,6 +6,8 @@ Written by `ca.uwaterloo.ursa.index.BuildIndex`, read by `IndexReader`, `LocalSe
 
 `<in>/corpus.parquet` with columns `repo, path, sha, lang, sizeBytes, content` (Java and Scala files).
 
+Corpus stats (`filesSeen`, `filesDropped.otherExtension`) from runs on source-only clones (`scripts/clone.sh` since phase 2 step 3) no longer count non-source files, because those files are not checked out. They are not comparable with stats from full clones, such as the 9-repo pilot (7,711 files seen). Kept files, bytes kept and licences are the same either way.
+
 ## Output directory
 
 | Path | Content |

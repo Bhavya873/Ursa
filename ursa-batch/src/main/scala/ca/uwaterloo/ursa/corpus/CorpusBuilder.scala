@@ -2,7 +2,7 @@ package ca.uwaterloo.ursa.corpus
 
 import java.io.File
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, LinkOption, Paths}
+import java.nio.file.{Files, LinkOption, Paths, StandardCopyOption}
 import java.security.MessageDigest
 
 import ca.uwaterloo.ursa.{Conf, Config}
@@ -187,7 +187,10 @@ object CorpusBuilder {
     if (file.getAbsoluteFile.getParentFile != null) {
       file.getAbsoluteFile.getParentFile.mkdirs()
     }
-    Files.write(file.toPath, json.getBytes(StandardCharsets.UTF_8))
+    //write to a temp file next to it and rename, so a half written stats.json is never seen
+    val temp = new File(file.getAbsoluteFile.getParentFile, file.getName + ".tmp")
+    Files.write(temp.toPath, json.getBytes(StandardCharsets.UTF_8))
+    Files.move(temp.toPath, file.toPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
   }
 
   //runs the whole job on a spark context

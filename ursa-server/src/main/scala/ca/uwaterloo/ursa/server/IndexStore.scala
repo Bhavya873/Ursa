@@ -67,7 +67,14 @@ class IndexStore(val dir: File,
   //reads the file text of one document from content.bin, or from content.jsonl in an old index dir
   def content(docId: Long): Option[String] = {
     contentOffsets.get(docId).flatMap { case (offset, length) =>
-      if (compressed) readCompressed(offset, length) else readJsonLine(offset)
+      try {
+        if (compressed) readCompressed(offset, length) else readJsonLine(offset)
+      } catch {
+        //a truncated or corrupt file (EOFException, ZipException) loses the snippet, not the hit
+        case e: java.io.IOException =>
+          IndexStore.log.warning("cannot read content of doc " + docId + ": " + e)
+          None
+      }
     }
   }
 

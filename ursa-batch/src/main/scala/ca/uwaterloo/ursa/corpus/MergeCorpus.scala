@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
 import ca.uwaterloo.ursa.{Conf, Config}
+import com.fasterxml.jackson.core.{JsonFactory, JsonToken}
 import org.apache.hadoop.fs.Path
 import org.apache.log4j._
 import org.apache.spark.SparkContext
@@ -24,14 +25,32 @@ object MergeCorpus {
     dirs.filter(dir => new File(dir, "corpus.parquet").isDirectory && new File(dir, "stats.json").isFile).toSeq
   }
 
-  //reads the json CorpusBuilder.writeStats wrote: four totals, then one count per drop reason
+  //reads the json CorpusBuilder.writeStats wrote with jackson's streaming parser: four totals, then one count per drop reason
+  //(streaming only, because jackson-databind and jackson-core do not match on the classpath)
   def readBatchStats(file: File): BatchStats = {
-    val text = new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8)
-    val counts = "\"(\\w+)\":\\s*(\\d+)".r.findAllMatchIn(text).map(m => (m.group(1), m.group(2).toLong)).toSeq
-    val totals = Set("filesSeen", "filesKept", "bytesSeen", "bytesKept")
-    val byName = counts.filter(c => totals.contains(c._1)).toMap
-    val dropped = counts.filter(c => !totals.contains(c._1)).toMap
-    BatchStats(byName("filesSeen"), byName("filesKept"), byName("bytesSeen"), byName("bytesKept"), dropped)
+    val parser = new JsonFactory().createParser(file)
+    val totals = new scala.collection.mutable.HashMap[String, Long]()
+    val reasons = new scala.collection.mutable.HashMap[String, Long]()
+    try {
+      var depth = 0
+      var name = ""
+      var token = parser.nextToken()
+      while (token != null) {
+        if (token == JsonToken.START_OBJECT) {
+          depth += 1
+        } else if (token == JsonToken.END_OBJECT) {
+          depth -= 1
+        } else if (token == JsonToken.FIELD_NAME) {
+          name = parser.getCurrentName
+        } else if (token == JsonToken.VALUE_NUMBER_INT) {
+          if (depth == 1) totals(name) = parser.getLongValue else reasons(name) = parser.getLongValue
+        }
+        token = parser.nextToken()
+      }
+    } finally {
+      parser.close()
+    }
+    BatchStats(totals("filesSeen"), totals("filesKept"), totals("bytesSeen"), totals("bytesKept"), reasons.toMap)
   }
 
   //adds the counts of two batches, drop reasons are summed by name
@@ -45,9 +64,17 @@ object MergeCorpus {
     if (Ordering[(String, String)].lteq((a.repo, a.path), (b.repo, b.path))) a else b
   }
 
-  //a repo listed twice keeps one row
+  //a repo listed twice keeps one row: the one with a head sha, then the later commit
   def pickRepo(a: RepoRow, b: RepoRow): RepoRow = {
-    if (a.headSha <= b.headSha) a else b
+    if (a.headSha.isEmpty != b.headSha.isEmpty) {
+      if (a.headSha.nonEmpty) a else b
+    } else if (a.lastCommit != b.lastCommit) {
+      if (a.lastCommit > b.lastCommit) a else b
+    } else if (a.headSha <= b.headSha) {
+      a
+    } else {
+      b
+    }
   }
 
   //writes the merged counts by hand as json; filesDropped.duplicate includes the cross batch copies
@@ -65,20 +92,21 @@ object MergeCorpus {
 
   //runs the whole merge on a spark context
   def mergeCorpus(sc: SparkContext, input: String, output: String, statsPath: String): Unit = {
-    val outputDir = new Path(output)
-    outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
-
+    //check the input first, so a wrong path does not delete a good output
     val batches = listBatches(input)
     if (batches.isEmpty) {
       throw new IllegalArgumentException("no finished batch in " + input)
     }
+    val outputDir = new Path(output)
+    outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
+
     val spark = SparkSession.builder().config(sc.getConf).getOrCreate()
     import spark.implicits._
 
     //every batch already dropped its own duplicates, so what is left is shared between batches
     val rows = spark.read.parquet(batches.map(b => new File(b, "corpus.parquet").getPath): _*).as[CorpusRow].rdd
     val unique = rows.map(row => (row.sha, row)).reduceByKey(pickRow).values.cache()
-    val rowsRead = batches.map(b => readBatchStats(new File(b, "stats.json")).kept).sum
+    val rowsRead = rows.count()
     val kept = unique.count()
     val keptBytes = unique.map(_.sizeBytes).fold(0L)(_ + _)
     val crossBatchDuplicates = rowsRead - kept

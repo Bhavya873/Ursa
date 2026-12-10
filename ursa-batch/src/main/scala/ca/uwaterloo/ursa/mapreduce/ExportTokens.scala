@@ -24,9 +24,17 @@ object ExportTokens {
     withoutBlock.replaceFirst("\\A(\\s*//[^\\n]*\\n)+", "")
   }
 
+  //removes comment lines that name an author, they put people's names next to the words of the code
+  def stripAuthorLines(content: String): String = {
+    content.split("\n", -1).filterNot { line =>
+      val trimmed = line.trim
+      line.contains("@author") && (trimmed.startsWith("*") || trimmed.startsWith("//") || trimmed.startsWith("/*"))
+    }.mkString("\n")
+  }
+
   //gets the distinct tokens of a file in first seen order and keeps the first maxTokens of them
   def distinctTokens(content: String, maxTokens: Int): Seq[String] = {
-    val tokens = Tokenizer.tokenize(stripHeader(content))
+    val tokens = Tokenizer.tokenize(stripAuthorLines(stripHeader(content)))
     tokens.distinct.take(maxTokens)
   }
 

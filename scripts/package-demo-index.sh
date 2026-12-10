@@ -37,7 +37,12 @@ if [ ! -f "$stage/content.bin" ] && [ -f "$stage/content.jsonl" ]; then
   fi
   java -cp "$jar" ca.uwaterloo.ursa.server.CompressContent --index "$stage"
 fi
-rm -f "$stage/content.jsonl" "$stage"/.content.jsonl.crc
+# the snippet text must ship as a non-empty content.bin and content.idx
+if [ ! -s "$stage/content.bin" ] || [ ! -s "$stage/content.idx" ]; then
+  echo "content.bin and content.idx must both exist and be non-empty in $index_dir (or provide a content.jsonl to convert)" >&2
+  exit 1
+fi
+rm -f "$stage/content.jsonl" "$stage/.content.jsonl.crc" "$stage/.content.bin.crc" "$stage/.content.idx.crc"
 if ls "$results_dir"/*.json >/dev/null 2>&1; then
   mkdir -p "$stage/results"
   cp "$results_dir"/*.json "$stage/results/"

@@ -20,6 +20,32 @@ class MergeCorpusSpec extends AnyFunSuite {
     assert(twice == BatchStats(20, 8, 2000, 800, Map("binary" -> 5L, "duplicate" -> 1L, "generated" -> 2L)))
   }
 
+  test("a repo listed twice keeps the row with a sha, then the later commit") {
+    val none = RepoRow("r", "MIT", 1, 1, "", "")
+    val old = RepoRow("r", "MIT", 1, 1, "aaa", "2025-01-01T00:00:00+00:00")
+    val recent = RepoRow("r", "MIT", 1, 1, "bbb", "2026-01-01T00:00:00+00:00")
+    assert(MergeCorpus.pickRepo(none, old) == old)
+    assert(MergeCorpus.pickRepo(old, none) == old)
+    assert(MergeCorpus.pickRepo(old, recent) == recent)
+    assert(MergeCorpus.pickRepo(recent, old) == recent)
+  }
+
+  test("no finished batch is an error and the output stays") {
+    val dir = Files.createTempDirectory("ursa-merge-empty").toFile
+    val output = new File(dir, "merged")
+    output.mkdirs()
+    Files.write(new File(output, "keep.txt").toPath, "x".getBytes)
+    val sc = new SparkContext(new SparkConf().setAppName("merge-empty").setMaster("local[1]"))
+    try {
+      intercept[IllegalArgumentException] {
+        MergeCorpus.mergeCorpus(sc, new File(dir, "nothing").getPath, output.getPath, new File(dir, "s.json").getPath)
+      }
+      assert(new File(output, "keep.txt").isFile)
+    } finally {
+      sc.stop()
+    }
+  }
+
   test("two batches that share one file keep it once and the counts add up") {
     val dir = Files.createTempDirectory("ursa-merge").toFile
     val batches = new File(dir, "batches")

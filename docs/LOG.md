@@ -77,3 +77,10 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - The old jsonl read is slow mostly because `RandomAccessFile.readLine` reads one byte at a time; the speedup is not only from compression.
 - Per-document gzip is 11.4 MB where gzip of the whole file was 7.0 MB: the price of random access.
 - The full repo list was not cloned; the corpus-wide effect on disk is not measured.
+
+## 2026-12-10: phase 2 step 3, review fixes
+- Corpus stats from source-only clones are not comparable with earlier results: `filesSeen` and `filesDropped.otherExtension` no longer count non-source files (the pilot's 7,711 files seen came from full clones). Kept files, bytes kept and licences are identical on the two repos checked.
+- `build-corpus-batched.sh`: a batch is skipped only when `stats.json` exists and `repos.list` equals the batch's list, otherwise it is rebuilt; `-k` logs failed repos to `<work>/failed.txt` and goes on. `repos.list` is written after `stats.json`, so a crash between the two just rebuilds the batch. `stats.json` is written to a temp file and renamed.
+- `clone.sh` adds the target of a root licence symlink to the sparse set (`scripts/test-clone-symlink.sh`, local `file://` repo; the same script fails with that step removed).
+- `IndexStore.content` returns None on a truncated or corrupt `content.bin`; the hit stays without a snippet.
+- `ExportTokens` drops comment lines holding `@author` before tokenizing (Guava's "charles", "fry" under `cache`). The PMI job was not rerun.
