@@ -69,6 +69,7 @@ object FixtureIndex {
       new File(dir, "results").mkdirs()
       write(new File(dir, "results/compression.json"),
         "[{\"format\":\"rawLongs\",\"bytes\":1200},{\"format\":\"gapFixed\",\"bytes\":700},{\"format\":\"gapVariable\",\"bytes\":300}]")
+      write(new File(dir, "results/top.csv"), "rank,name,score\n1,\"a:b.java\",0.5\n")
     }
     dir
   }

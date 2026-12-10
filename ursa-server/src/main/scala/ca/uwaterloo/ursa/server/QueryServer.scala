@@ -195,14 +195,16 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     Map("term" -> term, "related" -> store.relatedTo(term).map(r => Map("term" -> r.term, "pmi" -> r.pmi)))
   }
 
-  //each json file in the results folder, shown by the Results tab
+  //each json and csv file in the results folder, shown by the Benchmarks page.
+  //json files: name is the file name without .json; csv files: name is the full file name and data holds the text.
   private def results(): Seq[Map[String, Any]] = {
     val files = Option(store.resultsDir.listFiles()).getOrElse(Array.empty[File])
-      .filter(f => f.isFile && f.getName.endsWith(".json")).sortBy(_.getName)
+      .filter(f => f.isFile && (f.getName.endsWith(".json") || f.getName.endsWith(".csv"))).sortBy(_.getName)
     files.toSeq.flatMap(file => {
       try {
         val text = new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8)
-        Some(Map("name" -> file.getName.stripSuffix(".json"), "data" -> Json.parse(text)))
+        if (file.getName.endsWith(".csv")) Some(Map("name" -> file.getName, "file" -> file.getName, "data" -> Map("csv" -> text)))
+        else Some(Map("name" -> file.getName.stripSuffix(".json"), "file" -> file.getName, "data" -> Json.parse(text)))
       } catch {
         case e: Exception =>
           log.warning("skipping unreadable results file " + file.getName + ": " + e.getMessage)
