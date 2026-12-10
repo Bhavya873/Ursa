@@ -139,3 +139,11 @@ The steps after the batched corpus build had been run by throwaway scripts, and 
 Step wall times (s): build 15, report 3, buildindex 36, measure 111, compression 1, tokens 6, pmi 14, related 1, importgraph 8, pagerank 7, joins 10, bench 9.
 Compared with the committed results of step 1: corpus-stats (all fields), compression, importgraph-stats, MapReduce counters, build.json counts, joins row counts, `stats.json`, `docs.tsv`, `content.bin`/`content.idx`, `repo_rank.tsv`, `repos.tsv` and `related-terms.jsonl` are identical. Only timings, `generatedAt`, the `indexDir` path, the expression ids in `join-plans/*.txt` and the sequence-file sync markers in `postings/part-*` (same total size) differ. The rerun's results files replaced the committed ones; `data/corpus40/index` is now the rerun (the old one is `index-prev`), tarball regenerated.
 Latency (rerun): p50 17.5 ms, p95 51.9 ms, p99 108.1 ms (step 1 run: 20.3, 62.7, 120.9).
+
+## 2026-12-10: phase 9 step 6, rate limit default and docker-smoke.sh
+- `URSA_RATE_PER_MIN` default raised from 30 to 120: one UI search makes up to 3 rate-limited requests (`/api/search` plus `/api/related` for up to two terms), so 30 allowed about 10 searches a minute. `ServerConfigSpec` asserts the default; `docs/server.md` and `docs/deploy.md` updated.
+- `results/.compression.json.crc` (a Hadoop checksum side file) was tracked; removed from the index and `results/.*.crc` added to `.gitignore` (CompressionStudy writes through the Hadoop local filesystem, which creates these).
+- `scripts/docker-smoke.sh` replaces the hand-run docker numbers: it writes `results/docker-local.json`; `docs/deploy.md` now quotes only that file. Run on a copy of the corpus-40 tarball, one run on colima.
+- `docker image inspect` and `docker images` give different sizes on this containerd store (204.7 MB compressed content vs 667MB unpacked); both are recorded and labelled.
+- `docker stats --no-stream` takes about 1 to 2 s, so the 153-request run got 3 memory samples.
+- Deleted the old local image `ursa:empty` (`ursa:empty2` did not exist).

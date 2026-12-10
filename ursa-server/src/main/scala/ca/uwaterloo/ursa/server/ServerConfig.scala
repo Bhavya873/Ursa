@@ -23,7 +23,7 @@ object ServerConfig {
       rankWeight = get("URSA_RANK_WEIGHT", "1.0").toDouble,
       maxBodyBytes = get("URSA_MAX_BODY_BYTES", "20480").toInt,
       timeoutMillis = get("URSA_TIMEOUT_MS", "5000").toLong,
-      ratePerMinute = get("URSA_RATE_PER_MIN", "30").toInt,
+      ratePerMinute = get("URSA_RATE_PER_MIN", "120").toInt,
       trustProxy = get("URSA_TRUST_PROXY", "false").toBoolean,
       maxK = get("URSA_MAX_K", "50").toInt,
       demoOverlay = get("URSA_DEMO_OVERLAY", "true").toBoolean
