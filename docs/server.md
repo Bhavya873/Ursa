@@ -62,3 +62,11 @@ Rejected: `retry` (top hits `Striped64`, `LongAdder`), `backoff` (no matches), `
 
 ## Illustrated walkthrough
 The "How it works" dialog (one step at a time with Back, Next, Replay and Close; never opens by itself) is an illustration of the search and demo-update flows, filled with the person's real values from `/api/search` (query, mode, terms, `termStats`, total, `tookMs`, top-hit score) and `/api/demo/add` (name tokens, counts) plus the browser-measured time. It does not show real execution timing.
+
+## Query latency
+`QueryBench` loads an index in-process and times a fixed query list (`eval/queries.txt`: 1 warm-up pass, then 5 timed passes, single thread) through the same `Searcher.search` path as `/api/search`, snippets included. It excludes HTTP and JSON writing.
+```
+bash scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests
+scripts/bench-queries.sh /path/to/index results/query-latency.json pilot-9-repos
+```
+Extra options (`--queries`, `--passes`, `--warmup`, `--k`, `--mode`) can follow the label. The output has p50/p95/p99/max/mean over all timed samples, per-query median and hit total, the zero-hit query count and JVM details; the pilot run is in `results/query-latency.json`.

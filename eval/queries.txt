@@ -1,0 +1,53 @@
+# fixed query list for QueryBench: what a developer types into code search over java and scala libraries
+# one query per line, lines starting with # are skipped
+rate limiter
+loading cache
+splitter
+immutable list builder
+json parser
+file utils copy
+joiner
+preconditions check argument
+multimap
+hash function
+string utils
+bloom filter
+event bus
+optional
+futures
+thread pool executor
+concurrent hash map
+lru cache
+iterator
+comparator
+stream
+collectors
+array list
+linked list
+priority queue
+base64
+charset
+file reader
+input stream
+buffered reader
+exception handler
+logger
+serializer
+deserializer
+http client
+request builder
+retry
+backoff
+tokenizer
+regex pattern
+date time
+random
+math utils
+immutable map
+sorted set
+range
+service loader
+reflection
+annotation
+builder
+visitor

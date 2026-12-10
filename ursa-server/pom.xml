@@ -9,6 +9,7 @@
   <dependencies>
     <dependency><groupId>ca.uwaterloo.ursa</groupId><artifactId>ursa-common</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.scala-lang</groupId><artifactId>scala-library</artifactId></dependency>
+    <dependency><groupId>org.rogach</groupId><artifactId>scallop_${scala.binary}</artifactId></dependency>
     <dependency><groupId>org.scalatest</groupId><artifactId>scalatest_${scala.binary}</artifactId></dependency>
   </dependencies>
   <build><plugins>
