@@ -105,4 +105,52 @@ class MergeCorpusSpec extends AnyFunSuite {
       sc.stop()
     }
   }
+
+  test("permissive only drops repos under another licence and records them") {
+    val dir = Files.createTempDirectory("ursa-merge-permissive").toFile
+    val batches = new File(dir, "batches")
+    val sc = new SparkContext(new SparkConf().setAppName("merge-permissive").setMaster("local[2]"))
+    sc.setLogLevel("warn")
+    try {
+      val spark = SparkSession.builder().config(sc.getConf).getOrCreate()
+      import spark.implicits._
+      def row(repo: String, path: String, sha: String, text: String) =
+        CorpusRow(repo, path, sha, CorpusBuilder.getLang(path), text.length.toLong, text)
+      //the other-licence repo has the smallest name, so without the filter it would win the shared file
+      val shared = "class Shared {}\n"
+      val gplOnly = "class GplOnly {}\n"
+      val mitOnly = "class MitOnly {}\n"
+      val one = new File(batches, "1")
+      Seq(row("a/gpl", "Shared.java", "sha-shared", shared), row("a/gpl", "GplOnly.java", "sha-gpl", gplOnly),
+        row("b/mit", "Shared.java", "sha-shared", shared), row("b/mit", "MitOnly.java", "sha-mit", mitOnly)).toDF()
+        .write.parquet(new File(one, "corpus.parquet").getPath)
+      Seq(RepoRow("a/gpl", "other", 2, 0, "a", "2026-01-01T00:00:00+00:00"), RepoRow("b/mit", "MIT", 2, 0, "b", "2026-01-01T00:00:00+00:00"),
+        RepoRow("c/bsd", "BSD", 0, 0, "c", "2026-01-01T00:00:00+00:00")).toDF()
+        .write.parquet(new File(one, "repos.parquet").getPath)
+      CorpusBuilder.writeStats(new File(one, "stats.json").getPath, 4, 4, Map(), 100, 100)
+
+      val all = new File(dir, "all")
+      MergeCorpus.mergeCorpus(sc, batches.getPath, all.getPath, new File(dir, "all.json").getPath)
+      assert(spark.read.parquet(new File(all, "corpus.parquet").getPath).count() == 3)
+
+      val output = new File(dir, "merged")
+      val stats = new File(dir, "merged.json")
+      MergeCorpus.mergeCorpus(sc, batches.getPath, output.getPath, stats.getPath, permissiveOnly = true)
+      val corpus = spark.read.parquet(new File(output, "corpus.parquet").getPath).collect()
+        .map(r => (r.getAs[String]("repo"), r.getAs[String]("path"))).toSet
+      assert(corpus == Set(("b/mit", "Shared.java"), ("b/mit", "MitOnly.java")))
+      val repos = spark.read.parquet(new File(output, "repos.parquet").getPath).collect()
+        .map(r => (r.getAs[String]("repo"), r.getAs[Long]("fileCount"))).toMap
+      assert(repos == Map("b/mit" -> 2L, "c/bsd" -> 0L))
+      val json = new String(Files.readAllBytes(stats.toPath), StandardCharsets.UTF_8)
+      assert(json.contains("\"filesKept\": 2"))
+      assert(json.contains("\"excludedLicense\": 2"))
+      assert(json.contains("{\"repo\": \"a/gpl\", \"license\": \"other\", \"files\": 2}"))
+      assert(json.contains("\"crossBatchDuplicates\": 0"))
+      //nothing excluded gives an empty list
+      assert(new String(Files.readAllBytes(new File(dir, "all.json").toPath), StandardCharsets.UTF_8).contains("\"excludedRepos\": []"))
+    } finally {
+      sc.stop()
+    }
+  }
 }

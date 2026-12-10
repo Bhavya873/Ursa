@@ -77,12 +77,19 @@ object MergeCorpus {
     }
   }
 
+  val permissiveLicenses = Set("Apache-2.0", "MIT", "BSD")
+
+  //a repo left out of the merged corpus because of its licence, with the files it had after the batch builds
+  case class ExcludedRepo(repo: String, license: String, files: Long)
+
   //writes the merged counts by hand as json; filesDropped.duplicate includes the cross batch copies
-  def writeStats(path: String, total: BatchStats, crossBatchDuplicates: Long, batches: Int): Unit = {
+  def writeStats(path: String, total: BatchStats, crossBatchDuplicates: Long, batches: Int, excluded: Seq[ExcludedRepo] = Seq()): Unit = {
     val reasons = total.dropped.toSeq.sortBy(_._1).map { case (reason, count) => "    \"" + reason + "\": " + count }.mkString(",\n")
     val json = "{\n  \"batches\": " + batches + ",\n  \"filesSeen\": " + total.seen + ",\n  \"filesKept\": " + total.kept +
       ",\n  \"bytesSeen\": " + total.seenBytes + ",\n  \"bytesKept\": " + total.keptBytes +
-      ",\n  \"crossBatchDuplicates\": " + crossBatchDuplicates + ",\n  \"filesDropped\": {\n" + reasons + "\n  }\n}\n"
+      ",\n  \"crossBatchDuplicates\": " + crossBatchDuplicates + ",\n  \"filesDropped\": {\n" + reasons + "\n  },\n  \"excludedRepos\": [" +
+      excluded.sortBy(_.repo).map(e => "\n    {\"repo\": \"" + e.repo + "\", \"license\": \"" + e.license + "\", \"files\": " + e.files + "}").mkString(",") +
+      (if (excluded.isEmpty) "" else "\n  ") + "]\n}\n"
     val file = new File(path)
     if (file.getAbsoluteFile.getParentFile != null) {
       file.getAbsoluteFile.getParentFile.mkdirs()
@@ -91,7 +98,7 @@ object MergeCorpus {
   }
 
   //runs the whole merge on a spark context
-  def mergeCorpus(sc: SparkContext, input: String, output: String, statsPath: String): Unit = {
+  def mergeCorpus(sc: SparkContext, input: String, output: String, statsPath: String, permissiveOnly: Boolean = false): Unit = {
     //check the input first, so a wrong path does not delete a good output
     val batches = listBatches(input)
     if (batches.isEmpty) {
@@ -104,7 +111,16 @@ object MergeCorpus {
     import spark.implicits._
 
     //every batch already dropped its own duplicates, so what is left is shared between batches
-    val rows = spark.read.parquet(batches.map(b => new File(b, "corpus.parquet").getPath): _*).as[CorpusRow].rdd
+    val allRows = spark.read.parquet(batches.map(b => new File(b, "corpus.parquet").getPath): _*).as[CorpusRow].rdd
+    val repoMeta = spark.read.parquet(batches.map(b => new File(b, "repos.parquet").getPath): _*).as[RepoRow].rdd
+      .map(repo => (repo.repo, repo)).reduceByKey(pickRepo).values.collect().sortBy(_.repo).toSeq
+
+    //with permissiveOnly the files of repos under another licence are dropped before the duplicate check,
+    //so a file shared with a permissive repo stays in that repo
+    val excludedLicense = if (permissiveOnly) repoMeta.filterNot(r => permissiveLicenses.contains(r.license)).map(r => (r.repo, r.license)).toMap else Map[String, String]()
+    val rows = if (excludedLicense.isEmpty) allRows else allRows.filter(row => !excludedLicense.contains(row.repo))
+    val excludedFiles = if (excludedLicense.isEmpty) Map[String, Long]() else allRows.filter(row => excludedLicense.contains(row.repo)).map(row => (row.repo, 1L)).reduceByKey(_ + _).collectAsMap().toMap
+    val excluded = excludedLicense.toSeq.map { case (repo, license) => ExcludedRepo(repo, license, excludedFiles.getOrElse(repo, 0L)) }
     val unique = rows.map(row => (row.sha, row)).reduceByKey(pickRow).values.cache()
     val rowsRead = rows.count()
     val kept = unique.count()
@@ -113,11 +129,10 @@ object MergeCorpus {
 
     //repo metadata of every batch, with the file counts of the merged corpus
     val keptByRepo = unique.map(row => (row.repo, (1L, row.sizeBytes))).reduceByKey((a, b) => (a._1 + b._1, a._2 + b._2)).collectAsMap()
-    val repoRows = spark.read.parquet(batches.map(b => new File(b, "repos.parquet").getPath): _*).as[RepoRow].rdd
-      .map(repo => (repo.repo, repo)).reduceByKey(pickRepo).values.collect().sortBy(_.repo).map { repo =>
+    val repoRows = repoMeta.filterNot(r => excludedLicense.contains(r.repo)).map { repo =>
       val (count, bytes) = keptByRepo.getOrElse(repo.repo, (0L, 0L))
       repo.copy(fileCount = count, totalBytes = bytes)
-    }.toSeq
+    }
 
     //parquet output
     unique.toDF().write.parquet(new Path(output, "corpus.parquet").toString)
@@ -126,8 +141,12 @@ object MergeCorpus {
     //counts are the sums over the batches, the cross batch copies are one more kind of duplicate
     val summed = batches.map(b => readBatchStats(new File(b, "stats.json"))).reduce(addStats)
     val duplicates = summed.dropped.getOrElse("duplicate", 0L) + crossBatchDuplicates
-    val total = summed.copy(kept = kept, keptBytes = keptBytes, dropped = summed.dropped + ("duplicate" -> duplicates))
-    writeStats(statsPath, total, crossBatchDuplicates, batches.size)
+    val withDuplicates = summed.dropped + ("duplicate" -> duplicates)
+    //files of excluded repos are one more drop reason, so seen = kept + dropped still holds
+    val dropped = if (excluded.isEmpty) withDuplicates else withDuplicates + ("excludedLicense" -> excluded.map(_.files).sum)
+    val total = summed.copy(kept = kept, keptBytes = keptBytes, dropped = dropped)
+    writeStats(statsPath, total, crossBatchDuplicates, batches.size, excluded)
+    excluded.foreach(e => log.warn("Excluded repo " + e.repo + " (licence " + e.license + "), " + e.files + " files"))
     log.info("Batches: " + batches.size + ", files seen: " + total.seen + ", kept: " + kept + ", cross batch duplicates: " + crossBatchDuplicates)
   }
 
@@ -142,7 +161,7 @@ object MergeCorpus {
     val sc = new SparkContext(conf)
     sc.setLogLevel("warn")
 
-    mergeCorpus(sc, args.input(), args.output(), args.stats())
+    mergeCorpus(sc, args.input(), args.output(), args.stats(), args.permissiveOnly())
     sc.stop()
   }
 }

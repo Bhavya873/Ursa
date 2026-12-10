@@ -9,6 +9,7 @@ class Conf(args: Seq[String]) extends ScallopConf(args) {
   val input = opt[String](descr = "input path", required = true)
   val output = opt[String](descr = "output path", required = true)
   val stats = opt[String](descr = "local path of the stats json written by the driver", required = false, default = Some("results/corpus-stats.json"))
+  val permissiveOnly = opt[Boolean](descr = "MergeCorpus: drop the files of repos whose licence is not Apache-2.0, MIT or BSD", required = false, default = Some(false))
   val numExecutors = opt[Int](descr = "number of executors", required = false)
   val executorCores = opt[Int](descr = "number of executor cores", required = false)
   val executorMemory = opt[String](descr = "executor memory", required = false)

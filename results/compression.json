@@ -1,0 +1,1 @@
+{"input":"corpus-40-repos","numTerms":364609,"numPostings":4660129,"formats":{"rawLongs":{"bytes":55921548,"bytesPerPosting":12.0,"ratioVsRaw":1.0},"gapFixed":{"bytes":37645641,"bytesPerPosting":8.078240108803856,"ratioVsRaw":1.4854720630205234},"gapVariable":{"bytes":10522137,"bytesPerPosting":2.2579068090175185,"ratioVsRaw":5.314656899069077}}}

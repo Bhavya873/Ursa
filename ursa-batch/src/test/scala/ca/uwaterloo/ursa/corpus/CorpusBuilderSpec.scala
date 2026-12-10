@@ -41,6 +41,17 @@ class CorpusBuilderSpec extends AnyFunSuite {
     assert(CorpusBuilder.detectLicense("GNU GENERAL PUBLIC LICENSE Version 3") == "other")
   }
 
+  test("licence detection ignores line breaks and repeated spaces") {
+    //the first lines of slf4j's LICENSE.txt, with the double space after "free"
+    val slf4j = "Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland)\nAll rights reserved.\n\nPermission is hereby granted, free  of charge, to any person obtaining\n" +
+      "a copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\n"
+    assert(CorpusBuilder.detectLicense(slf4j) == "MIT")
+    assert(CorpusBuilder.detectLicense("Permission is hereby granted,\r\n   free\tof\n charge, to any person") == "MIT")
+    assert(CorpusBuilder.detectLicense("Licensed under the  Apache   License,\n  Version\n2.0 (the \"License\")") == "Apache-2.0")
+    assert(CorpusBuilder.detectLicense("Redistribution and use in source\n  and binary forms") == "BSD")
+    assert(CorpusBuilder.detectLicense("All rights   reserved.\nNo permission granted.") == "other")
+  }
+
   test("repo commit comes from git and is empty without a clone") {
     val dir = Files.createTempDirectory("ursa-git").toFile
     assert(CorpusBuilder.repoCommit(dir) == (("", "")))

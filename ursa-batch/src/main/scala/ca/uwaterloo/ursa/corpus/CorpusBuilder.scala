@@ -93,7 +93,8 @@ object CorpusBuilder {
 
   //guesses an spdx style id from licence text
   def detectLicense(text: String): String = {
-    val lower = text.toLowerCase
+    //licence files wrap lines and use double spaces, so every run of whitespace counts as one space
+    val lower = text.toLowerCase.replaceAll("\\s+", " ")
     if (lower.contains("apache license") && lower.contains("version 2.0")) {
       "Apache-2.0"
     } else if (lower.contains("permission is hereby granted, free of charge")) {
