@@ -150,3 +150,11 @@ Ran the server on a scratch copy of `data/corpus40/index` (the index's own `resu
 - Added the example query "IO effect" (Scala hits) next to the three Guava ones.
 - Not fixed: the 9-repo inputs of `scaling.json`, `content-compression.json` and `cluster-importgraph-stats.json` are real and stay labelled "pilot, 9 repos".
 - Screenshots in `docs/screenshots/` retaken with headless Chrome at 1280x800. `search-results.png` and `search-dark.png` were taken with a scratch override of `main.js` (not committed) that opens the first "Why this rank".
+
+## 2026-12-10: phase 9 step 6, rate limit default and docker-smoke.sh
+- `URSA_RATE_PER_MIN` default raised from 30 to 120: one UI search makes up to 3 rate-limited requests (`/api/search` plus `/api/related` for up to two terms), so 30 allowed about 10 searches a minute. `ServerConfigSpec` asserts the default; `docs/server.md` and `docs/deploy.md` updated.
+- `results/.compression.json.crc` (a Hadoop checksum side file) was tracked; removed from the index and `results/.*.crc` added to `.gitignore` (CompressionStudy writes through the Hadoop local filesystem, which creates these).
+- `scripts/docker-smoke.sh` replaces the hand-run docker numbers: it writes `results/docker-local.json`; `docs/deploy.md` now quotes only that file. Run on a copy of the corpus-40 tarball, one run on colima.
+- `docker image inspect` and `docker images` give different sizes on this containerd store (204.7 MB compressed content vs 667MB unpacked); both are recorded and labelled.
+- `docker stats --no-stream` takes about 1 to 2 s, so the 153-request run got 3 memory samples.
+- Deleted the old local image `ursa:empty` (`ursa:empty2` did not exist).

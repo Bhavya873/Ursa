@@ -18,7 +18,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
 | `URSA_RANK_WEIGHT` | 1.0 | `w` in `final = bm25 * (1 + w * repoRank)` |
 | `URSA_MAX_BODY_BYTES` | 20480 | request body cap (413 above it) |
 | `URSA_TIMEOUT_MS` | 5000 | per-request work timeout (503) |
-| `URSA_RATE_PER_MIN` | 30 | per-IP limit on `/api/*` except health (429) |
+| `URSA_RATE_PER_MIN` | 120 | per-IP limit on `/api/*` except health (429); one UI search makes up to 3 requests (`/api/search` plus `/api/related` for up to two terms) |
 | `URSA_TRUST_PROXY` | false | use the first `X-Forwarded-For` address as client IP |
 | `URSA_MAX_K` | 50 | upper bound for `k` |
 | `URSA_DEMO_OVERLAY` | true | in-memory demo overlay and `/api/demo/*` endpoints; when false they return 404 |

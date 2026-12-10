@@ -20,39 +20,30 @@ The tarball is made by `scripts/package-demo-index.sh` (see the README, "Demo in
 1. New Project, Deploy from GitHub, pick the repo. Railway reads `railway.toml` and builds the `Dockerfile`.
 2. Service Variables:
    - `INDEX_URL` = the release asset URL above (required: the image build fails if it is empty, because the server cannot start without an index).
-   - `URSA_TRUST_PROXY` = `true`. Without it the server rate-limits by the socket address, which behind Railway's proxy is the proxy itself, so all visitors would share one bucket of 30 requests per minute. This is a deploy-time inference from `QueryServer.clientIp`; it was not tested on Railway.
+   - `URSA_TRUST_PROXY` = `true`. Without it the server rate-limits by the socket address, which behind Railway's proxy is the proxy itself, so all visitors would share one bucket of 120 requests per minute (the default of `URSA_RATE_PER_MIN`; one UI search makes up to 3 requests). This is a deploy-time inference from `QueryServer.clientIp`; it was not tested on Railway.
    - Optional: `JAVA_OPTS` (default `-Xmx384m`).
 3. Settings, Networking, Generate Domain. Railway sets `PORT`; the healthcheck is `GET /api/health`.
 4. Check the memory limit of the Railway plan at deploy time and keep the heap below it. Do not rely on any figure quoted elsewhere; read it from the Railway dashboard.
 
-## 3. Local test that was run (before any of the above)
+## 3. Local docker test
 
-Environment: colima VM (4 CPU, 8 GB), Docker 29.5.2, legacy builder. The tarball was copied to a temp dir and served from the host so the build needed no GitHub:
+`scripts/docker-smoke.sh <index-tarball> <label>` does the whole local check and writes `results/docker-local.json`; every number below is read from that file. It starts colima when needed (and stops it afterwards), serves a copy of the tarball over a local HTTP server, builds the image with `INDEX_URL=http://host.lima.internal:<port>/...` (the docker CLI here has no buildx, so the legacy builder is used), runs the container with `-e URSA_RATE_PER_MIN=100000` (so the query run is not rate limited), waits for the healthcheck, checks `/api/health`, `/`, `/how.html`, `/benchmarks.html`, `/api/related?term=cache` and `POST /api/explain`, then runs `eval/queries.txt` against `/api/search` for 3 passes while sampling `docker stats`.
 
-```bash
-cd <temp dir containing ursa-demo-index.tar.gz> && python3 -m http.server 8999 --bind 0.0.0.0 &
-docker build --build-arg INDEX_URL=http://host.lima.internal:8999/ursa-demo-index.tar.gz -t ursa:local .
-docker run -d --name ursa-t -p 8080:8080 -e URSA_RATE_PER_MIN=100000 ursa:local
-docker stats --no-stream ursa-t
-```
-
-`host.lima.internal` is how a colima build reaches the host. `URSA_RATE_PER_MIN=100000` was set only for the query run, because the default of 30 per minute per client answers HTTP 429 after 30 requests.
-
-Measured (one run, 2026-12-10):
+Run on 2026-12-10 with the `corpus-40-repos` index, over HTTP inside Docker on colima, one run (`results/docker-local.json`):
 
 | What | Value |
 |---|---|
-| Image size (`docker images`) | 667 MB (with the 21,012-doc index; 558 MB without an index) |
-| Build context sent to the daemon | 548 kB |
-| `/api/health` | `numDocs` 21012, `numRepos` 40, `numTerms` 364609, status ok |
-| Container healthcheck | healthy |
-| Container memory, idle after start (`docker stats`) | 335.2 MiB |
-| Container memory after 153 searches | 385.6 MiB (highest sampled during the run: 388.3 MiB) |
-| `OutOfMemoryError` in logs | none; `-Xmx384m` was enough for this index |
-| Server-reported `tookMs`, 51 queries from `eval/queries.txt` x 3 passes, over HTTP inside Docker on colima | p50 21.4 ms, p95 61.0 ms, max 416.8 ms (first-pass p50 21.9, third-pass p50 20.5) |
+| Image size, `docker image inspect` (`imageSizeBytes`) | 204,724,393 bytes |
+| Image size, `docker images` (`imageDiskUsageDockerImages`) | 667MB |
+| Unpacked index size (`indexUnpackedBytes`) | 64,232,652 bytes |
+| `/api/health` (`health`) | `numDocs` 21012, `numRepos` 40 |
+| Container memory, idle after start (`memoryMiB.idle`) | 335.4 MiB |
+| Highest sampled memory (`memoryMiB.maxSampled`, 3 samples) | 380.4 MiB |
+| `OutOfMemoryError` in logs (`outOfMemoryErrorsInLogs`) | 0 |
+| Server-reported `tookMs`, 153 requests (`serverTookMs`) | p50 18.3 ms, p95 56.3 ms, max 371.2 ms |
 
-Memory is `docker stats` sampled about once a second, not an exact peak RSS. The `tookMs` figures are server-side times from one run in a VM, not a benchmark result; the numbers in `results/` are the ones to publish.
+The two image sizes measure different things: `docker image inspect` reports the compressed content size on this containerd image store, `docker images` the unpacked disk usage. Memory is `docker stats` sampled about once a second; only 3 samples fit in the query run, so the maximum is not an exact peak RSS. The `tookMs` figures are server-side times from one run in a VM, not a benchmark result.
 
-Also checked and answering 200: `/`, `/?q=rate+limiter`, `/how.html`, `/benchmarks.html`, `/api/results`, `/api/search?q=rate+limiter` (8 hits), `/api/related?term=cache`, `POST /api/explain` (plain-text body), and `POST /api/demo/add` with `{"name":"myUniqueFunction"}` followed by a search that found `demo/myUniqueFunction.java`.
+With the default rate limit the same run would get HTTP 429 after 120 requests from one client IP, which is why the script raises it.
 
-Empty `INDEX_URL`: the server cannot start without an index (`missing stats.json`, then `no postings/part-* files`; the postings are SequenceFiles, so an empty index cannot be faked from the Dockerfile). The Dockerfile now fails the build with a message instead of producing an image that crash-loops.
+Empty `INDEX_URL`: the server cannot start without an index (`missing stats.json`, then `no postings/part-* files`; the postings are SequenceFiles, so an empty index cannot be faked from the Dockerfile). The Dockerfile fails the build with a message instead of producing an image that crash-loops.
