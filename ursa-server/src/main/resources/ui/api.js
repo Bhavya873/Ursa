@@ -35,6 +35,7 @@ async function request(url, options = {}) {
     try {
       body = await response.json();
     } catch (e) {
+      if (e.name === "AbortError") throw e;
       // the body was not JSON; the status check below still reports the problem
     }
     if (!response.ok) {
@@ -73,8 +74,19 @@ export function searchApi(query, options = {}) {
   return request(url, { signal: options.signal });
 }
 
+export function relatedApi(term, signal) {
+  return request("/api/related?term=" + encodeURIComponent(term), { signal });
+}
+
 export function healthApi() {
   return request("/api/health");
+}
+
+// Health is read once per page load. Resolves to null when the server cannot be reached.
+let healthPromise = null;
+export function cachedHealth() {
+  if (!healthPromise) healthPromise = healthApi().catch(() => null);
+  return healthPromise;
 }
 
 export function demoStatusApi() {

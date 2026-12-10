@@ -1,28 +1,30 @@
-// Starts the page: loads the other scripts and fills in the collection info.
-import { healthApi } from "./api.js";
-import { showWalkthrough } from "./walkthrough.js";
-import { el } from "./dom.js";
-import "./search.js";
-import "./demo.js";
+// Starts the page: the intro sentence from /api/health, the "/" shortcut, and the search.
+import { cachedHealth } from "./api.js";
+import { initSearch } from "./search.js";
 
-const howButton = document.querySelector("#how-button");
-howButton.addEventListener("click", () => showWalkthrough("search", howButton));
-
-// "Pilot collection" and the counts come from the server, so they are never made up.
+// The numbers come from the server, so they are never made up.
 async function showCollectionInfo() {
   try {
-    const health = await healthApi();
-    const scope = document.querySelector("#scope");
-    const collection = document.querySelector("#collection");
-    if (health.subset) scope.textContent += " · Pilot collection";
-    collection.append(
-      health.subset ? "In the pilot index: " : "In the index: ",
-      el("strong", { text: health.numDocs.toLocaleString("en-US") }), " files in ",
-      el("strong", { text: String(health.numRepos) }), " repositories"
-    );
+    const h = await cachedHealth();
+    if (!h) return;
+    document.querySelector("#collection").textContent = "Keyword search over " + h.numDocs.toLocaleString("en-US")
+      + " Java and Scala files from " + h.numRepos + " open-source repositories" + (h.subset ? " (pilot index)." : ".");
   } catch (err) {
-    // the page works without this line
+    // the default sentence stays
   }
 }
 
+// "/" focuses the search field unless focus is already in a text field.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+  if (typing) return;
+  event.preventDefault();
+  const input = document.querySelector("#q");
+  input.focus();
+  input.select();
+});
+
 showCollectionInfo();
+initSearch();

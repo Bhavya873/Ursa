@@ -1,172 +1,191 @@
-// Search form, results list and "Technical details".
-// The box is keyword search (BM25 over words found in identifiers and comments), not semantic search.
+// The search page: the URL holds the query and filters, the page shows what the URL says.
+// Keyword search (BM25) over Java and Scala code, not semantic search.
 //
-// Example buttons (written in index.html), tested on the pilot index (5,433 files, 9 Java/Scala
-// repos), all-words mode, top 3 results:
+// Tested example queries on the pilot index, all-words mode:
 //   "rate limiter"  -> guava RateLimiterTest.java, RateLimiter.java (guava/src), RateLimiter.java (android/guava/src)
 //   "loading cache" -> guava LoadingCache.java, ForwardingLoadingCache.java, EmptyCachesTest.java
 //   "splitter"      -> guava Splitter.java (guava/src), Splitter.java (android/guava/src), SplitterTest.java
-// Rejected after testing: "retry" (top hits are Striped64 and LongAdder), "backoff" (no matches),
-// "cache loader" (top hits are cache tests, not the loader).
-import { clear, el, formatMs, plural } from "./dom.js";
-import { describeError, healthApi, searchApi, startRequest, wasCancelled } from "./api.js";
-import { renderHit } from "./results.js";
-import { session } from "./session.js";
+import { clear, el } from "./dom.js";
+import { cachedHealth, describeError, relatedApi, searchApi, startRequest, wasCancelled } from "./api.js";
+import { foldHits, renderRow } from "./results.js";
 
-const searchForm = document.querySelector("#search-form");
-const queryInput = document.querySelector("#q");
-const filters = document.querySelector("#filters");
-const status = document.querySelector("#status");
+const input = document.querySelector("#q");
+const intro = document.querySelector("#intro");
+const area = document.querySelector("#search-area");
+const countEl = document.querySelector("#count");
+const relatedEl = document.querySelector("#related");
 const message = document.querySelector("#message");
-const resultList = document.querySelector("#results");
-const technical = document.querySelector("#tech");
-const howButton = document.querySelector("#how-button");
+const list = document.querySelector("#results");
 
-// The filters the person has chosen. They stay set between searches.
-let mode = "and";
-let language = "";
+// What the URL says: query, language ("" = all) and mode ("and" or "or").
+let state = { q: "", lang: "", mode: "and" };
+// The count line of the results on screen, so a failed search can put it back.
+let renderedCount = "";
+
+function stateFromSearch(search) {
+  const p = new URLSearchParams(search);
+  const lang = p.get("lang");
+  return { q: (p.get("q") || "").trim(), lang: lang === "java" || lang === "scala" ? lang : "", mode: p.get("mode") === "or" ? "or" : "and" };
+}
+
+// Defaults are left out of the URL.
+function urlFor(s) {
+  const p = new URLSearchParams();
+  if (s.q) p.set("q", s.q);
+  if (s.q && s.lang) p.set("lang", s.lang);
+  if (s.q && s.mode === "or") p.set("mode", "or");
+  const text = p.toString();
+  return "/" + (text ? "?" + text : "");
+}
+
+// Searching pushes a history entry, so back and forward walk through earlier searches.
+function navigate(next) {
+  const url = urlFor(next);
+  if (url === location.pathname + location.search) history.replaceState(null, "", url);
+  else history.pushState(null, "", url);
+  show(next);
+}
+
+function show(next) {
+  state = next;
+  input.value = next.q;
+  syncToggles();
+  if (next.q) {
+    run();
+  } else {
+    startRequest();
+    list.classList.remove("loading");
+    clear(list);
+    message.hidden = true;
+    renderedCount = "";
+    countEl.textContent = "";
+    document.title = "ursa";
+    intro.hidden = false;
+    area.hidden = true;
+  }
+}
+
+function syncToggles() {
+  for (const button of document.querySelectorAll("[data-lang]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.lang === state.lang));
+  }
+  for (const button of document.querySelectorAll("[data-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode));
+  }
+}
 
 // ---- events ----
 
-searchForm.addEventListener("submit", (event) => {
+document.querySelector("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const query = queryInput.value.trim();
-  if (query) searchCode(query);
+  const q = input.value.trim();
+  if (q) navigate({ ...state, q });
 });
 
-// An example button fills the box and searches straight away.
-for (const button of document.querySelectorAll("[data-query]")) {
-  button.addEventListener("click", () => {
-    queryInput.value = button.dataset.query;
-    searchCode(button.dataset.query);
-  });
+for (const button of document.querySelectorAll("[data-lang]")) {
+  button.addEventListener("click", () => navigate({ ...state, lang: button.dataset.lang }));
+}
+for (const button of document.querySelectorAll("[data-mode]")) {
+  button.addEventListener("click", () => navigate({ ...state, mode: button.dataset.mode }));
 }
 
-filters.addEventListener("submit", (event) => event.preventDefault());
-for (const radio of filters.querySelectorAll("input[type=radio]")) {
-  radio.addEventListener("change", () => {
-    if (radio.name === "mode") mode = radio.value;
-    if (radio.name === "language") language = radio.value;
-    const query = queryInput.value.trim();
-    if (query) searchCode(query);
-  });
+// Links marked data-nav change the state without a page load.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-nav]");
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigate(stateFromSearch(new URL(link.href).search));
+});
+
+window.addEventListener("popstate", () => show(stateFromSearch(location.search)));
+
+export function initSearch() {
+  show(stateFromSearch(location.search));
 }
 
 // ---- searching ----
 
-export async function searchCode(query) {
+async function run() {
   const signal = startRequest();
-  filters.hidden = false;
+  const s = state;
+  document.title = s.q + " - ursa";
+  intro.hidden = true;
+  area.hidden = false;
   message.hidden = true;
-  status.textContent = "Searching…";
+  countEl.textContent = "Searching…";
+  list.classList.add("loading");
   try {
-    const res = await searchApi(query, { mode, lang: language, signal });
-    session.search = { query, res };
-    resultList.classList.remove("loading");
-    renderResults(res);
+    const res = await searchApi(s.q, { mode: s.mode, lang: s.lang, k: 10, signal });
+    const health = await cachedHealth();
+    if (signal.aborted) return;
+    list.classList.remove("loading");
+    render(res, signal, health ? health.rankWeight : undefined);
   } catch (err) {
-    if (wasCancelled(err)) return;
-    resultList.classList.remove("loading");
-    // earlier results stay on screen; the error is shown next to them
-    showMessage("error", "Error: " + describeError(err), "Retry", () => searchCode(query));
-    status.textContent = resultList.children.length ? "The results below are from your previous search." : "";
+    if (signal.aborted || wasCancelled(err)) return;
+    list.classList.remove("loading");
+    countEl.textContent = renderedCount;
+    // earlier results stay on screen, with a short note
+    showMessage(describeError(err) + (list.children.length ? " Showing the previous results." : ""), "Retry", run, true);
   }
 }
 
-// ---- showing results ----
-
-function showMessage(kind, text, buttonLabel, onClick) {
+function showMessage(text, actionLabel, onAction, isError) {
   clear(message);
-  message.className = "message " + kind;
-  message.setAttribute("role", kind === "error" ? "alert" : "status");
-  message.append(el("p", { text }));
-  const button = el("button", { type: "button", text: buttonLabel });
-  button.addEventListener("click", onClick);
-  message.append(button);
+  message.className = isError ? "note error" : "note";
+  message.setAttribute("role", isError ? "alert" : "status");
+  message.append(text);
+  if (actionLabel) {
+    const action = el("button", { type: "button", class: "linkish", text: actionLabel });
+    action.addEventListener("click", onAction);
+    message.append(" ", action);
+  }
   message.hidden = false;
 }
 
-function renderResults(res) {
+function render(res, signal, rankWeight) {
   message.hidden = true;
-  clear(resultList);
-  clear(status);
-  technical.hidden = false;
-  howButton.textContent = "How this search worked";
-
-  if (res.hits.length === 0) {
-    showMessage("empty", "No matches. Try fewer words.", "Edit search", () => {
-      queryInput.focus();
-      queryInput.select();
-    });
-    renderTechnicalDetails(res);
-    return;
+  clear(list);
+  renderedCount = res.total.toLocaleString("en-US") + (res.total === 1 ? " file" : " files") + " · " + Math.round(res.tookMs) + " ms";
+  countEl.textContent = renderedCount;
+  for (const row of foldHits(res.hits)) {
+    list.append(renderRow(row, res.termStats, rankWeight));
   }
-
-  const shown = res.hits.length;
-  const count = shown < res.total ? "Showing " + shown + " of " + res.total + " matching files" : "Showing " + plural(shown, "result");
-  status.append(count + ". Search processing time: ", el("strong", { text: formatMs(res.tookMs) }));
-  for (const hit of res.hits) {
-    resultList.append(renderHit(hit, false));
-  }
-  renderTechnicalDetails(res);
+  if (res.hits.length === 0) showEmpty();
+  loadRelated(res, signal);
 }
 
-// Used by the add-example flow: shows the search for the example, with the new document highlighted.
-export function showExampleResult(res, docId) {
-  message.hidden = true;
-  clear(resultList);
-  clear(status);
-  filters.hidden = true;
-  technical.hidden = true;
-  status.textContent = "Search result for your temporary example:";
-  for (const hit of res.hits) {
-    resultList.append(renderHit(hit, hit.docId === docId));
-  }
-  const highlighted = resultList.querySelector(".highlighted");
-  if (highlighted) highlighted.focus();
-}
-
-// Goes back to the last search the person ran.
-export function restoreSearch() {
-  startRequest();
-  queryInput.focus();
-  if (session.search) {
-    filters.hidden = false;
-    renderResults(session.search.res);
+function showEmpty() {
+  if (state.mode === "and") {
+    showMessage("No files match all words.", "Try any word", () => navigate({ ...state, mode: "or" }), false);
+  } else if (state.lang) {
+    showMessage("No " + (state.lang === "java" ? "Java" : "Scala") + " files match.", "All languages", () => navigate({ ...state, lang: "" }), false);
   } else {
-    clear(resultList);
-    clear(status);
-    message.hidden = true;
+    showMessage("No files match.", "", null, false);
   }
 }
 
-function renderTechnicalDetails(res) {
-  const modeName = res.mode === "and" ? "all words" : "any word";
-  document.querySelector("#tech-summary").textContent = "Words searched: " + res.terms.join(", ") + " (" + modeName + "). "
-    + res.total + " matching files. Search processing time is measured inside the server and does not include the network.";
+// ---- related terms ----
 
-  const table = document.querySelector("#tech-table");
-  clear(table);
-  if (res.hits.length > 0) {
-    const headings = ["File", "Text score (BM25)", "Repo rank", "Final score", "Matched words"];
-    table.append(el("thead", {}, [el("tr", {}, headings.map((text) => el("th", { scope: "col", text })))]));
-    const body = el("tbody");
-    for (const hit of res.hits) {
-      body.append(el("tr", {}, [
-        el("td", { text: hit.path.split("/").pop() }),
-        el("td", { class: "number", text: hit.score.bm25.toFixed(2) }),
-        el("td", { class: "number", text: hit.score.repoRank.toFixed(2) }),
-        el("td", { class: "number", text: hit.score.final.toFixed(2) }),
-        el("td", { text: hit.matchedTerms.join(", ") })
-      ]));
+// Related terms of the query's first two terms, merged by PMI, without words already in the query.
+async function loadRelated(res, signal) {
+  relatedEl.hidden = true;
+  clear(relatedEl);
+  const answers = await Promise.allSettled(res.terms.slice(0, 2).map((t) => relatedApi(t, signal)));
+  if (signal.aborted) return;
+  const inQuery = new Set(res.terms.map((t) => t.toLowerCase()));
+  const best = new Map();
+  for (const answer of answers) {
+    if (answer.status !== "fulfilled" || !answer.value) continue;
+    for (const r of answer.value.related || []) {
+      if (inQuery.has(r.term.toLowerCase())) continue;
+      if (!best.has(r.term) || best.get(r.term) < r.pmi) best.set(r.term, r.pmi);
     }
-    table.append(body);
   }
-
-  const server = document.querySelector("#tech-server");
-  healthApi().then((h) => {
-    server.textContent = "Server: " + h.numDocs + " files, " + h.numRepos + " repositories, " + h.numTerms + " distinct terms held in memory.";
-  }).catch(() => {
-    server.textContent = "Server status is not available.";
-  });
+  const top = [...best.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  if (top.length === 0) return;
+  relatedEl.append("Related:");
+  for (const [term] of top) {
+    relatedEl.append(el("a", { href: urlFor({ ...state, q: term }), "data-nav": "", text: term }));
+  }
+  relatedEl.hidden = false;
 }
