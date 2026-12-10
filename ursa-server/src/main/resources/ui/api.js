@@ -64,6 +64,7 @@ export function describeError(err) {
   }
   if (err.status === "timeout") return "The server took too long to answer.";
   if (err.status === 400) return "That request was not accepted. Try different words.";
+  if (err.status === 413) return "That is more than the server accepts. Use a shorter input.";
   return "Could not reach the server.";
 }
 
@@ -98,6 +99,16 @@ export function demoAddApi(name, signal) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
+    signal
+  });
+}
+
+// The pipeline explorer: raw code text in, tokens, postings, gaps and encoded bytes out.
+export function explainApi(text, signal) {
+  return request("/api/explain", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: text,
     signal
   });
 }

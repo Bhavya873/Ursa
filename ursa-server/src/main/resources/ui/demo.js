@@ -1,28 +1,29 @@
-// "Add a searchable example" in three stages: Choose a name, Add example, Find it.
-// The example is a temporary document held in the server's memory (see docs/server.md).
+// "Add a file and find it" on the How it works page.
+// The file is a temporary document held in the server's memory (see docs/server.md).
 import { clear, el, formatMs } from "./dom.js";
-import { demoAddApi, demoStatusApi, describeError, searchApi, startRequest, wasCancelled } from "./api.js";
-import { restoreSearch, showExampleResult } from "./search.js";
-import { session } from "./session.js";
-import { showWalkthrough } from "./walkthrough.js";
+import { cachedHealth, demoAddApi, demoStatusApi, describeError, searchApi, startRequest, wasCancelled } from "./api.js";
+import { foldHits, renderRow } from "./results.js";
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{2,40}$/;
 const MAX_TRIES = 5;
 const RETRY_DELAY_MS = 150;
 
-const openButton = document.querySelector("#example-toggle");
-const demoNote = document.querySelector("#example-note");
-const panel = document.querySelector("#example");
-const nameInput = document.querySelector("#example-name");
-const nameStatus = document.querySelector("#name-status");
-const addButton = document.querySelector("#example-add");
-const findStatus = document.querySelector("#find-status");
-const findMetrics = document.querySelector("#find-metrics");
-const findActions = document.querySelector("#find-actions");
+const checking = document.querySelector("#demo-checking");
+const off = document.querySelector("#demo-off");
+const controls = document.querySelector("#demo-controls");
+const form = document.querySelector("#demo-form");
+const nameInput = document.querySelector("#demo-name");
+const addButton = document.querySelector("#demo-add");
+const status = document.querySelector("#demo-status");
+const freshButton = document.querySelector("#demo-fresh");
+const retryButton = document.querySelector("#demo-retry");
+const found = document.querySelector("#demo-found");
+const resultList = document.querySelector("#demo-result");
+const metrics = document.querySelector("#demo-metrics");
+const link = document.querySelector("#demo-link");
 
-let nameIsFree = false;
-let nameCheck = null; // AbortController of the running name check
-let nameTimer = null;
+let busy = false;
+let retryAction = null;
 
 function randomName() {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -42,166 +43,141 @@ function pause(ms, signal) {
   });
 }
 
-// ---- stage 1: choose a name ----
+function setStatus(text) {
+  status.textContent = text;
+}
 
-openButton.addEventListener("click", () => {
-  panel.hidden = !panel.hidden;
-  openButton.setAttribute("aria-expanded", String(!panel.hidden));
-  if (!panel.hidden) {
-    nameInput.focus();
-    checkName();
-  }
-});
+function resetActions() {
+  freshButton.hidden = true;
+  retryButton.hidden = true;
+  retryAction = null;
+}
+
+function syncButton() {
+  addButton.disabled = busy || !NAME_PATTERN.test(nameInput.value.trim());
+}
+
+function useNewName() {
+  nameInput.value = randomName();
+  resetActions();
+  setStatus("");
+  syncButton();
+}
 
 nameInput.addEventListener("input", () => {
-  nameIsFree = false;
-  addButton.disabled = true;
-  nameStatus.textContent = "";
-  clearTimeout(nameTimer);
-  nameTimer = setTimeout(checkName, 500);
+  resetActions();
+  const name = nameInput.value.trim();
+  setStatus(name && !NAME_PATTERN.test(name) ? "Use 3 to 41 characters: letters, digits or underscores, starting with a letter." : "");
+  syncButton();
 });
 
-// Looks for the name in the index so a name that already exists is never added.
-async function checkName() {
-  const name = nameInput.value.trim();
-  nameIsFree = false;
-  addButton.disabled = true;
-  clear(nameStatus);
-  if (!NAME_PATTERN.test(name)) {
-    nameStatus.textContent = "Use 3 to 41 letters, digits or underscores, starting with a letter.";
-    return;
-  }
-  if (nameCheck) nameCheck.abort();
-  nameCheck = new AbortController();
-  nameStatus.textContent = "Checking name…";
-  try {
-    const res = await searchApi(name, { k: 1, signal: nameCheck.signal });
-    if (res.total === 0) {
-      nameIsFree = true;
-      addButton.disabled = false;
-      nameStatus.textContent = "Name is free.";
-    } else {
-      offerFreshName("That name is already used.");
-    }
-  } catch (err) {
-    if (wasCancelled(err)) return;
-    nameStatus.textContent = describeError(err);
-  }
-}
+freshButton.addEventListener("click", () => {
+  useNewName();
+  nameInput.focus();
+});
 
-function offerFreshName(text) {
-  clear(nameStatus);
-  const button = el("button", { type: "button", text: "Use a new name" });
-  button.addEventListener("click", () => {
-    nameInput.value = randomName();
-    checkName();
-  });
-  nameStatus.append(text + " ", button);
-}
+retryButton.addEventListener("click", () => {
+  if (retryAction) retryAction();
+});
 
-// ---- stage 2: add example ----
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!addButton.disabled) addFile();
+});
 
-addButton.addEventListener("click", addDemoExample);
-
-async function addDemoExample() {
+async function addFile() {
   const name = nameInput.value.trim();
   const signal = startRequest();
   const started = performance.now();
-  addButton.disabled = true;
-  clear(findActions);
-  clear(findMetrics);
-  findStatus.textContent = "Adding…";
+  busy = true;
+  syncButton();
+  resetActions();
+  found.hidden = true;
+  setStatus("Adding the file.");
   let added;
   try {
     added = await demoAddApi(name, signal);
   } catch (err) {
+    busy = false;
+    syncButton();
     if (wasCancelled(err)) return;
     if (err.status === 409) {
-      offerFreshName("That name was just taken.");
-      findStatus.textContent = "Nothing was added.";
+      setStatus("That name is already taken, so nothing was added.");
+      freshButton.hidden = false;
+    } else if (err.status === 429 || err.status === "timeout") {
+      setStatus(describeError(err) + " Nothing was added. Select Add file to try again.");
     } else {
-      findStatus.textContent = "Error: " + describeError(err);
-      addRetryButton("Retry", addDemoExample);
+      setStatus("The file was not added. " + describeError(err));
     }
-    addButton.disabled = !NAME_PATTERN.test(name);
     return;
   }
-  nameInput.value = randomName();
-  nameIsFree = false;
-  checkName();
-  await findExample(name, added, started);
+  await findFile(name, added, started);
 }
 
-// ---- stage 3: find it ----
-
-// Searches for the new example until the document with the returned docId is in the results.
-async function findExample(name, added, started) {
+// Searches for the new file until the hit with the returned docId shows up.
+async function findFile(name, added, started) {
   const signal = startRequest();
-  clear(findActions);
-  findStatus.textContent = "Added. Searching for it…";
+  busy = true;
+  syncButton();
+  resetActions();
+  setStatus("Added. Searching for it.");
   try {
+    const health = await cachedHealth();
     for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
       const res = await searchApi(name, { signal });
-      if (res.hits.some((hit) => hit.docId === added.docId)) {
-        showFound(name, added, started, res);
+      const hit = res.hits.find((h) => h.docId === added.docId);
+      if (hit) {
+        showFound(name, added, started, hit, res, health ? health.rankWeight : undefined);
         return;
       }
       if (attempt < MAX_TRIES) await pause(RETRY_DELAY_MS, signal);
     }
-    findStatus.textContent = "The example was added, but it did not show up in the search.";
+    setStatus("The file was added, but the search did not return it after " + MAX_TRIES + " tries.");
+    link.href = "/?q=" + encodeURIComponent(name);
   } catch (err) {
     if (wasCancelled(err)) return;
-    findStatus.textContent = "Error: " + describeError(err);
+    setStatus("The file was added, but the search failed. " + describeError(err));
   }
-  addRetryButton("Retry search", () => findExample(name, added, started));
+  busy = false;
+  syncButton();
+  retryButton.hidden = false;
+  retryAction = () => findFile(name, added, started);
 }
 
-function showFound(name, added, started, res) {
-  showExampleResult(res, added.docId);
-  findStatus.textContent = "Success: your example was added and found. It is highlighted in the results.";
-  // measured in the browser: from clicking Add until the result is on screen
+function showFound(name, added, started, hit, res, rankWeight) {
+  const row = foldHits([hit])[0];
+  clear(resultList);
+  resultList.append(renderRow(row, res.termStats, rankWeight));
+  link.href = "/?q=" + encodeURIComponent(name);
+  found.hidden = false;
+  clear(metrics);
+  setStatus("Added and found.");
+  // Measured in the browser from the click until the row is on screen.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const browserMs = performance.now() - started;
-    session.example = { name, browserMs, serverMs: added.tookMs, nameTokens: added.nameTokens, tokens: added.tokens };
-    clear(findMetrics);
-    findMetrics.append(
-      "Added and found in ", el("strong", { text: formatMs(browserMs) }),
-      " (measured in your browser, including the network round trip). The server itself needed ",
-      el("strong", { text: formatMs(added.tookMs) }), " to add it."
-    );
+    metrics.textContent = "Found " + formatMs(browserMs) + " after you selected Add file, measured in your browser including the network. The server took " + formatMs(added.tookMs) + " to add it.";
   }));
-  const how = el("button", { type: "button", text: "How did this work?" });
-  how.addEventListener("click", () => showWalkthrough("change", how));
-  const back = el("button", { type: "button", text: "Back to search" });
-  back.addEventListener("click", () => {
-    clear(findActions);
-    clear(findMetrics);
-    findStatus.textContent = "";
-    restoreSearch();
-  });
-  findActions.append(how, back);
+  nameInput.value = randomName();
+  busy = false;
+  syncButton();
 }
 
-function addRetryButton(label, onClick) {
-  const button = el("button", { type: "button", text: label });
-  button.addEventListener("click", onClick);
-  findActions.append(button);
-}
-
-// ---- start ----
-
-// Without the demo overlay on the server the feature is switched off: say so instead of hiding it.
-async function checkDemoEnabled() {
+export async function initDemo() {
   try {
-    const status = await demoStatusApi();
-    if (!status.enabled) throw new Error("disabled");
+    const state = await demoStatusApi();
+    if (!state || !state.enabled) throw Object.assign(new Error("disabled"), { status: 404 });
   } catch (err) {
-    if (err.status === 404 || err.message === "disabled") {
-      openButton.disabled = true;
-      demoNote.textContent = "Adding examples is turned off on this server.";
+    checking.hidden = true;
+    if (err.status === 404) {
+      off.hidden = false;
+    } else {
+      off.textContent = "Could not check whether adding files is available. Reload the page to try again.";
+      off.hidden = false;
     }
+    return;
   }
+  checking.hidden = true;
+  controls.hidden = false;
+  nameInput.value = randomName();
+  syncButton();
 }
-
-nameInput.value = randomName();
-checkDemoEnabled();
