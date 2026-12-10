@@ -1,0 +1,78 @@
+/* How it works page. Loaded after style.css; only what the shared design system lacks. */
+
+.prose section { margin-top: var(--s6); }
+.prose h1 + section { margin-top: var(--s4); }
+.prose h2 { padding-bottom: var(--s2); border-bottom: 1px solid var(--border); margin-bottom: var(--s3); }
+.prose h3 { margin-top: var(--s5); }
+.prose p { max-width: 46rem; }
+.prose p + p { margin-top: var(--s2); }
+.step { margin: var(--s1) 0 var(--s2); color: var(--secondary); }
+
+/* ---- diagram ---- */
+.pipeline { display: block; width: 100%; height: auto; margin-top: var(--s3); color: var(--text); }
+.pipeline.narrow { display: none; max-width: 24rem; }
+.pipeline .box { fill: none; stroke: var(--muted); stroke-width: 1; }
+.pipeline .box.accent { stroke: var(--accent); stroke-width: 1.5; }
+.pipeline .title { fill: var(--text); font: 500 13px var(--font-sans); }
+.pipeline .sub { fill: var(--secondary); font: 400 12px var(--font-sans); }
+.pipeline .label { fill: var(--muted); font: 400 12px var(--font-sans); }
+.pipeline .rule { stroke: var(--border); stroke-width: 1; }
+.pipeline .edges * { fill: none; stroke: var(--muted); stroke-width: 1; }
+
+@media (max-width: 48rem) {
+  .pipeline.wide { display: none; }
+  .pipeline.narrow { display: block; }
+}
+
+/* ---- stages ---- */
+.stages li { padding: var(--s2) 0; border-bottom: 1px solid var(--border); max-width: 46rem; }
+.stages li:first-child { border-top: 1px solid var(--border); }
+.stage { font-weight: 500; }
+
+/* ---- controls ---- */
+.control { margin-top: var(--s3); max-width: 46rem; }
+.control label { display: block; margin-bottom: var(--s1); color: var(--secondary); }
+
+.textarea, .input {
+  display: block;
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 13px/1.5 var(--font-mono);
+}
+
+.textarea { resize: vertical; tab-size: 4; }
+.input { height: 32px; padding-top: 0; padding-bottom: 0; max-width: 24rem; }
+.textarea:focus, .input:focus { border-color: var(--accent); }
+
+.actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); margin-top: var(--s3); }
+#demo-hint { margin-top: var(--s1); }
+
+.btn {
+  height: 32px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 500; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- explorer tables ---- */
+#explain-out table.data { max-width: 46rem; }
+#explain-out td, #explain-out th { padding-top: var(--s1); padding-bottom: var(--s1); overflow-wrap: anywhere; }
+#explain-out td { font-size: 13px; }
+#explain-out td.num { white-space: nowrap; }
+
+/* ---- demo ---- */
+#demo-found { margin-top: var(--s5); }
+#demo-found .results { margin-bottom: var(--s3); }
+#demo-found p { margin-top: var(--s1); }
+.demo-note { margin-top: var(--s4); }

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works - ursa</title>
+  <meta name="description" content="How Ursa builds its code search index with batch jobs and answers queries from it.">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/how.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/">ursa</a>
+      <form id="search-form" class="search" role="search" action="/" method="get">
+        <div class="field">
+          <input id="q" type="text" name="q" aria-label="Search code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/">
+          <span class="keyhint" aria-hidden="true">/</span>
+        </div>
+        <button type="submit" class="visually-hidden" tabindex="-1">Search</button>
+      </form>
+      <nav aria-label="Pages">
+        <a href="/">Search</a>
+        <a href="/how.html" aria-current="page">How it works</a>
+        <a href="/benchmarks.html">Benchmarks</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page prose">
+    <h1>How it works</h1>
+
+    <section aria-labelledby="overview-h">
+      <h2 id="overview-h">1. Overview</h2>
+      <p>Ursa is keyword search over Java and Scala code from open-source repositories. The index is built offline: batch jobs on Spark and Hadoop read cloned repositories and write index files. The server loads those files and answers every query from them, with no batch job running at query time.</p>
+    </section>
+
+    <section aria-labelledby="diagram-h">
+      <h2 id="diagram-h">2. Diagram</h2>
+      <p class="muted small">Data flows from the git clones to this UI. The four middle jobs read the same corpus and run independently.</p>
+
+      <svg class="pipeline wide" viewBox="0 0 1060 310" role="img" aria-labelledby="pipe-wide-title" xmlns="http://www.w3.org/2000/svg">
+        <title id="pipe-wide-title">Ursa pipeline. Git clones feed a Spark corpus job that writes Parquet on HDFS. Four jobs read it in parallel: Spark index build, Hadoop MapReduce related terms, Spark PageRank on the import graph, and Spark joins for metadata. Together they write index files, which the Scala server reads to rank results by BM25 times repo rank and serve this UI.</title>
+        <defs>
+          <marker id="arrow-wide" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <text class="label" x="150" y="14">Offline batch jobs</text>
+        <line class="rule" x1="150" y1="22" x2="540" y2="22"/>
+        <text class="label" x="730" y="14">Online</text>
+        <line class="rule" x1="730" y1="22" x2="1060" y2="22"/>
+
+        <rect class="box" x="0" y="130" width="110" height="52" rx="4"/>
+        <text class="title" x="12" y="152">Git clones</text>
+        <text class="sub" x="12" y="170">source repos</text>
+
+        <rect class="box" x="150" y="130" width="140" height="52" rx="4"/>
+        <text class="title" x="162" y="152">Spark corpus job</text>
+        <text class="sub" x="162" y="170">Parquet on HDFS</text>
+
+        <rect class="box" x="330" y="34" width="210" height="52" rx="4"/>
+        <text class="title" x="342" y="56">Spark index build</text>
+        <text class="sub" x="342" y="74">postings, gap and VInt bytes</text>
+        <rect class="box" x="330" y="98" width="210" height="52" rx="4"/>
+        <text class="title" x="342" y="120">Hadoop MapReduce</text>
+        <text class="sub" x="342" y="138">related terms (PMI)</text>
+        <rect class="box" x="330" y="162" width="210" height="52" rx="4"/>
+        <text class="title" x="342" y="184">Spark PageRank</text>
+        <text class="sub" x="342" y="202">on the file import graph</text>
+        <rect class="box" x="330" y="226" width="210" height="52" rx="4"/>
+        <text class="title" x="342" y="248">Spark joins</text>
+        <text class="sub" x="342" y="266">repo and file metadata</text>
+
+        <rect class="box" x="580" y="130" width="110" height="52" rx="4"/>
+        <text class="title" x="592" y="152">Index files</text>
+        <text class="sub" x="592" y="170">on local disk</text>
+
+        <rect class="box accent" x="730" y="130" width="180" height="52" rx="4"/>
+        <text class="title" x="742" y="152">Scala server</text>
+        <text class="sub" x="742" y="170">BM25 × repo rank</text>
+
+        <rect class="box" x="950" y="130" width="110" height="52" rx="4"/>
+        <text class="title" x="962" y="152">This UI</text>
+        <text class="sub" x="962" y="170">plain HTML, JS</text>
+
+        <g class="edges">
+          <line x1="110" y1="156" x2="148" y2="156" marker-end="url(#arrow-wide)"/>
+          <path d="M290 156 H310"/>
+          <path d="M310 156 V60 H328" marker-end="url(#arrow-wide)"/>
+          <path d="M310 156 V124 H328" marker-end="url(#arrow-wide)"/>
+          <path d="M310 156 V188 H328" marker-end="url(#arrow-wide)"/>
+          <path d="M310 156 V252 H328" marker-end="url(#arrow-wide)"/>
+          <path d="M540 60 H560 V156"/>
+          <path d="M540 124 H560 V156"/>
+          <path d="M540 188 H560 V156"/>
+          <path d="M540 252 H560 V156"/>
+          <line x1="560" y1="156" x2="578" y2="156" marker-end="url(#arrow-wide)"/>
+          <line x1="690" y1="156" x2="728" y2="156" marker-end="url(#arrow-wide)"/>
+          <line x1="910" y1="156" x2="948" y2="156" marker-end="url(#arrow-wide)"/>
+        </g>
+      </svg>
+
+      <svg class="pipeline narrow" viewBox="0 0 340 584" role="img" aria-labelledby="pipe-narrow-title" xmlns="http://www.w3.org/2000/svg">
+        <title id="pipe-narrow-title">Ursa pipeline, top to bottom. Git clones feed a Spark corpus job that writes Parquet on HDFS. Four jobs read it in parallel: Spark index build, Hadoop MapReduce related terms, Spark PageRank on the import graph, and Spark joins for metadata. Together they write index files, which the Scala server reads to rank results by BM25 times repo rank and serve this UI.</title>
+        <defs>
+          <marker id="arrow-narrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <rect class="box" x="0.5" y="0.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="19">Git clones</text>
+        <text class="sub" x="12" y="36">source repos</text>
+
+        <rect class="box" x="0.5" y="68.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="87">Spark corpus job</text>
+        <text class="sub" x="12" y="104">Parquet on HDFS</text>
+
+        <text class="label" x="0" y="146">Then four offline jobs, in parallel</text>
+        <rect class="box" x="0.5" y="158.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="177">Spark index build</text>
+        <text class="sub" x="12" y="194">postings, gap and VInt bytes</text>
+        <rect class="box" x="0.5" y="210.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="229">Hadoop MapReduce</text>
+        <text class="sub" x="12" y="246">related terms (PMI)</text>
+        <rect class="box" x="0.5" y="262.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="281">Spark PageRank</text>
+        <text class="sub" x="12" y="298">on the file import graph</text>
+        <rect class="box" x="0.5" y="314.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="333">Spark joins</text>
+        <text class="sub" x="12" y="350">repo and file metadata</text>
+
+        <rect class="box" x="0.5" y="394.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="413">Index files</text>
+        <text class="sub" x="12" y="430">on local disk</text>
+
+        <rect class="box accent" x="0.5" y="462.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="481">Scala server</text>
+        <text class="sub" x="12" y="498">BM25 × repo rank</text>
+
+        <rect class="box" x="0.5" y="530.5" width="339" height="44" rx="4"/>
+        <text class="title" x="12" y="549">This UI</text>
+        <text class="sub" x="12" y="566">plain HTML, JS</text>
+
+        <g class="edges">
+          <line x1="170" y1="45" x2="170" y2="67" marker-end="url(#arrow-narrow)"/>
+          <line x1="170" y1="113" x2="170" y2="131" marker-end="url(#arrow-narrow)"/>
+          <line x1="170" y1="359" x2="170" y2="393" marker-end="url(#arrow-narrow)"/>
+          <line x1="170" y1="439" x2="170" y2="461" marker-end="url(#arrow-narrow)"/>
+          <line x1="170" y1="507" x2="170" y2="529" marker-end="url(#arrow-narrow)"/>
+        </g>
+      </svg>
+    </section>
+
+    <section aria-labelledby="stages-h">
+      <h2 id="stages-h">3. Stages and the course concept each one uses</h2>
+      <ul class="stages">
+        <li><span class="stage">Corpus and index build.</span> Spark cleans the cloned files into a Parquet corpus, then builds the inverted index in parallel. Concept: RDDs, partitioning and the shuffle. <a href="/benchmarks.html#index-build">Index build results</a></li>
+        <li><span class="stage">Posting compression.</span> Each term's document ids are stored as gaps in variable-length bytes (VLong, VInt) inside a SequenceFile. Concept: inverted indexes and compression. <a href="/benchmarks.html#compression">Compression results</a></li>
+        <li><span class="stage">Related terms.</span> A MapReduce job counts which terms appear together and scores them by pointwise mutual information (PMI). Concept: pairs against stripes, and combiners. <a href="/benchmarks.html#mapreduce">MapReduce results</a></li>
+        <li><span class="stage">Repo rank.</span> PageRank runs over the graph of which files import which. Concept: iterative computation, dead-end mass and caching. <a href="/benchmarks.html#pagerank">PageRank results</a></li>
+        <li><span class="stage">Metadata joins.</span> File and repository metadata is joined onto the corpus. Concept: reduce-side cogroup against broadcast and SQL joins. <a href="/benchmarks.html#joins">Join results</a></li>
+        <li><span class="stage">Query serving.</span> The server decodes postings on demand, scores files with BM25 and scales the score by repo rank. Concept: boolean retrieval over compressed postings. <a href="/benchmarks.html#latency">Query latency</a></li>
+        <li><span class="stage">Scaling and cluster runs.</span> The same jobs run on more workers and on a cluster. Concept: scale-out. <a href="/benchmarks.html#scaling">Scaling results</a>, <a href="/benchmarks.html#cluster">cluster run</a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="explorer-h" id="explorer">
+      <h2 id="explorer-h">4. Try the index format</h2>
+      <p>Paste code. The server runs the same tokenizer and postings codec as the batch job. Each non-empty line counts as one small document, so the document ids are line numbers.</p>
+      <div class="control">
+        <label for="code">Code, 20 KB at most</label>
+        <textarea id="code" class="textarea" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="explain-status">class HttpClient {
+  Response getHttpResponse(Request request) {
+    return sendHttp(request);
+  }
+  // http errors become HttpException
+}</textarea>
+        <div class="actions">
+          <button id="explain-run" type="button" class="btn primary">Run</button>
+          <span id="explain-status" class="note" role="status"></span>
+        </div>
+      </div>
+      <div id="explain-out" hidden>
+        <h3>Tokens</h3>
+        <p id="tokens-intro" class="step"></p>
+        <table class="data" id="tokens-table"></table>
+
+        <h3>Postings</h3>
+        <p id="postings-intro" class="step"></p>
+        <table class="data" id="postings-table"></table>
+
+        <h3>Gaps</h3>
+        <p class="step">Each list stores the difference from the previous document id, so a list of nearby ids holds small numbers.</p>
+        <table class="data" id="gaps-table"></table>
+
+        <h3>Bytes</h3>
+        <p class="step">Each gap is written as a VLong and each term frequency as a VInt. A value under 128 takes one byte. The bytes below are the hex the codec produces.</p>
+        <table class="data" id="bytes-table"></table>
+
+        <h3>Size</h3>
+        <p id="size-line" class="step"></p>
+      </div>
+    </section>
+
+    <section aria-labelledby="demo-h" id="demo">
+      <h2 id="demo-h">5. Add a file and find it</h2>
+      <p>Add a small Java file under a name you choose, then search for that name.</p>
+      <p id="demo-off" class="note" hidden>Adding files is turned off on this server.</p>
+      <p id="demo-checking" class="note muted">Checking whether adding files is available.</p>
+      <div id="demo-controls" hidden>
+        <form id="demo-form" class="control" novalidate>
+          <label for="demo-name">Name</label>
+          <input id="demo-name" class="input" type="text" maxlength="41" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="demo-hint demo-status">
+          <p id="demo-hint" class="muted small">Start with a letter, then 2 to 40 letters, digits or underscores.</p>
+          <div class="actions">
+            <button id="demo-add" type="submit" class="btn">Add file</button>
+            <span id="demo-status" class="note" role="status"></span>
+            <button id="demo-fresh" type="button" class="linkish" hidden>Use a new name</button>
+            <button id="demo-retry" type="button" class="linkish" hidden>Search again</button>
+          </div>
+        </form>
+        <div id="demo-found" hidden>
+          <ol id="demo-result" class="results"></ol>
+          <p id="demo-metrics" class="small"></p>
+          <p class="small"><a id="demo-link" href="/">Open this search</a></p>
+        </div>
+        <p class="note small demo-note">Temporary: kept in memory until the server restarts. It does not rebuild the main index.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page footer muted small">
+    <p>Results link to their source repositories. Check each licence before reuse.</p>
+  </footer>
+
+  <script type="module" src="/how.js"></script>
+</body>
+</html>
