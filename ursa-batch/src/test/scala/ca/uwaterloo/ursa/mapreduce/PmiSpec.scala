@@ -103,6 +103,18 @@ class PmiSpec extends AnyFunSuite with BeforeAndAfterAll {
     assertSameResults(runHadoop(new StripesPMI(), "stripes", input, Seq("--threshold", "2")), expected)
   }
 
+  test("StripesPMI --label is the input field of the metrics file and the field is absent without it") {
+    val input = writeInput("tiny-label.txt", tinyLines)
+    val labelled = workDir.resolve("metrics-labelled.json").toString
+    val plain = workDir.resolve("metrics-plain.json").toString
+    runHadoop(new StripesPMI(), "label-on", input, Seq("--threshold", "2", "--metrics", labelled, "--label", "corpus-x"))
+    runHadoop(new StripesPMI(), "label-off", input, Seq("--threshold", "2", "--metrics", plain))
+    val withLabel = new String(Files.readAllBytes(new File(labelled).toPath), StandardCharsets.UTF_8)
+    val without = new String(Files.readAllBytes(new File(plain).toPath), StandardCharsets.UTF_8)
+    assert(withLabel.startsWith("{\"input\":\"corpus-x\",\"tool\":\"stripes\""))
+    assert(without.startsWith("{\"tool\":\"stripes\"") && !without.contains("\"input\""))
+  }
+
   test("Spark StripesPMI matches the hand-computed PMI") {
     val input = writeInput("tiny-spark.txt", tinyLines)
     assertSameResults(runSpark(input, 2), expected)

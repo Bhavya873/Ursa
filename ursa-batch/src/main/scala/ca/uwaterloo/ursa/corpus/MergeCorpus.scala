@@ -5,14 +5,15 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
 import ca.uwaterloo.ursa.{Conf, Config}
-import com.fasterxml.jackson.core.{JsonFactory, JsonToken}
+import com.fasterxml.jackson.core.{JsonFactory, JsonParser, JsonToken}
 import org.apache.hadoop.fs.Path
 import org.apache.log4j._
 import org.apache.spark.SparkContext
 import org.apache.spark.sql.SparkSession
 
 //counts one CorpusBuilder run wrote to its stats json
-case class BatchStats(seen: Long, kept: Long, seenBytes: Long, keptBytes: Long, dropped: Map[String, Long])
+//excluded lists the repos that run left out because of their licence (CorpusBuilder --permissive-only)
+case class BatchStats(seen: Long, kept: Long, seenBytes: Long, keptBytes: Long, dropped: Map[String, Long], excluded: Seq[ExcludedRepo] = Seq())
 
 //merges the batch outputs of scripts/build-corpus-batched.sh into one corpus
 //input is the directory that holds one directory per batch, each with corpus.parquet, repos.parquet and stats.json
@@ -25,12 +26,41 @@ object MergeCorpus {
     dirs.filter(dir => new File(dir, "corpus.parquet").isDirectory && new File(dir, "stats.json").isFile).toSeq
   }
 
-  //reads the json CorpusBuilder.writeStats wrote with jackson's streaming parser: four totals, then one count per drop reason
+  //reads the excludedRepos array, the parser is on its field name
+  def readExcluded(parser: JsonParser): Seq[ExcludedRepo] = {
+    val out = new scala.collection.mutable.ArrayBuffer[ExcludedRepo]()
+    parser.nextToken() //START_ARRAY
+    var token = parser.nextToken()
+    while (token != JsonToken.END_ARRAY) {
+      var repo = ""
+      var license = ""
+      var files = 0L
+      token = parser.nextToken()
+      while (token != JsonToken.END_OBJECT) {
+        val field = parser.getCurrentName
+        parser.nextToken()
+        field match {
+          case "repo" => repo = parser.getText
+          case "license" => license = parser.getText
+          case "files" => files = parser.getLongValue
+          case _ => parser.skipChildren()
+        }
+        token = parser.nextToken()
+      }
+      out += ExcludedRepo(repo, license, files)
+      token = parser.nextToken()
+    }
+    out.toSeq
+  }
+
+  //reads the json CorpusBuilder.writeStats wrote with jackson's streaming parser: four totals, then one count per drop reason,
+  //then the excluded repos if there are any
   //(streaming only, because jackson-databind and jackson-core do not match on the classpath)
   def readBatchStats(file: File): BatchStats = {
     val parser = new JsonFactory().createParser(file)
     val totals = new scala.collection.mutable.HashMap[String, Long]()
     val reasons = new scala.collection.mutable.HashMap[String, Long]()
+    var excluded = Seq[ExcludedRepo]()
     try {
       var depth = 0
       var name = ""
@@ -42,6 +72,7 @@ object MergeCorpus {
           depth -= 1
         } else if (token == JsonToken.FIELD_NAME) {
           name = parser.getCurrentName
+          if (depth == 1 && name == "excludedRepos") excluded = readExcluded(parser)
         } else if (token == JsonToken.VALUE_NUMBER_INT) {
           if (depth == 1) totals(name) = parser.getLongValue else reasons(name) = parser.getLongValue
         }
@@ -50,13 +81,13 @@ object MergeCorpus {
     } finally {
       parser.close()
     }
-    BatchStats(totals("filesSeen"), totals("filesKept"), totals("bytesSeen"), totals("bytesKept"), reasons.toMap)
+    BatchStats(totals("filesSeen"), totals("filesKept"), totals("bytesSeen"), totals("bytesKept"), reasons.toMap, excluded)
   }
 
   //adds the counts of two batches, drop reasons are summed by name
   def addStats(a: BatchStats, b: BatchStats): BatchStats = {
     val reasons = (a.dropped.keySet ++ b.dropped.keySet).map(reason => (reason, a.dropped.getOrElse(reason, 0L) + b.dropped.getOrElse(reason, 0L))).toMap
-    BatchStats(a.seen + b.seen, a.kept + b.kept, a.seenBytes + b.seenBytes, a.keptBytes + b.keptBytes, reasons)
+    BatchStats(a.seen + b.seen, a.kept + b.kept, a.seenBytes + b.seenBytes, a.keptBytes + b.keptBytes, reasons, a.excluded ++ b.excluded)
   }
 
   //keeps the copy with the smallest repo name, then smallest path (same rule as CorpusBuilder)
@@ -79,16 +110,13 @@ object MergeCorpus {
 
   val permissiveLicenses = Set("Apache-2.0", "MIT", "BSD")
 
-  //a repo left out of the merged corpus because of its licence, with the files it had after the batch builds
-  case class ExcludedRepo(repo: String, license: String, files: Long)
-
   //writes the merged counts by hand as json; filesDropped.duplicate includes the cross batch copies
   def writeStats(path: String, total: BatchStats, crossBatchDuplicates: Long, batches: Int, excluded: Seq[ExcludedRepo] = Seq()): Unit = {
     val reasons = total.dropped.toSeq.sortBy(_._1).map { case (reason, count) => "    \"" + reason + "\": " + count }.mkString(",\n")
     val json = "{\n  \"batches\": " + batches + ",\n  \"filesSeen\": " + total.seen + ",\n  \"filesKept\": " + total.kept +
       ",\n  \"bytesSeen\": " + total.seenBytes + ",\n  \"bytesKept\": " + total.keptBytes +
       ",\n  \"crossBatchDuplicates\": " + crossBatchDuplicates + ",\n  \"filesDropped\": {\n" + reasons + "\n  },\n  \"excludedRepos\": [" +
-      excluded.sortBy(_.repo).map(e => "\n    {\"repo\": \"" + e.repo + "\", \"license\": \"" + e.license + "\", \"files\": " + e.files + "}").mkString(",") +
+      CorpusBuilder.excludedJson(excluded) +
       (if (excluded.isEmpty) "" else "\n  ") + "]\n}\n"
     val file = new File(path)
     if (file.getAbsoluteFile.getParentFile != null) {
@@ -120,7 +148,7 @@ object MergeCorpus {
     val excludedLicense = if (permissiveOnly) repoMeta.filterNot(r => permissiveLicenses.contains(r.license)).map(r => (r.repo, r.license)).toMap else Map[String, String]()
     val rows = if (excludedLicense.isEmpty) allRows else allRows.filter(row => !excludedLicense.contains(row.repo))
     val excludedFiles = if (excludedLicense.isEmpty) Map[String, Long]() else allRows.filter(row => excludedLicense.contains(row.repo)).map(row => (row.repo, 1L)).reduceByKey(_ + _).collectAsMap().toMap
-    val excluded = excludedLicense.toSeq.map { case (repo, license) => ExcludedRepo(repo, license, excludedFiles.getOrElse(repo, 0L)) }
+    val excludedHere = excludedLicense.toSeq.map { case (repo, license) => ExcludedRepo(repo, license, excludedFiles.getOrElse(repo, 0L)) }
     val unique = rows.map(row => (row.sha, row)).reduceByKey(pickRow).values.cache()
     val rowsRead = rows.count()
     val kept = unique.count()
@@ -140,11 +168,13 @@ object MergeCorpus {
 
     //counts are the sums over the batches, the cross batch copies are one more kind of duplicate
     val summed = batches.map(b => readBatchStats(new File(b, "stats.json"))).reduce(addStats)
+    //repos the batch builds already excluded (CorpusBuilder --permissive-only) plus the ones excluded here; a repo listed twice counts once
+    val excluded = (summed.excluded ++ excludedHere).groupBy(_.repo).values.map(es => es.head.copy(files = es.map(_.files).sum)).toSeq
     val duplicates = summed.dropped.getOrElse("duplicate", 0L) + crossBatchDuplicates
     val withDuplicates = summed.dropped + ("duplicate" -> duplicates)
-    //files of excluded repos are one more drop reason, so seen = kept + dropped still holds
-    val dropped = if (excluded.isEmpty) withDuplicates else withDuplicates + ("excludedLicense" -> excluded.map(_.files).sum)
-    val total = summed.copy(kept = kept, keptBytes = keptBytes, dropped = dropped)
+    //files of excluded repos are one more drop reason, so seen = kept + dropped still holds (the batch builds counted theirs already)
+    val dropped = if (excludedHere.isEmpty) withDuplicates else withDuplicates + ("excludedLicense" -> (withDuplicates.getOrElse("excludedLicense", 0L) + excludedHere.map(_.files).sum))
+    val total = summed.copy(kept = kept, keptBytes = keptBytes, dropped = dropped, excluded = Seq())
     writeStats(statsPath, total, crossBatchDuplicates, batches.size, excluded)
     excluded.foreach(e => log.warn("Excluded repo " + e.repo + " (licence " + e.license + "), " + e.files + " files"))
     log.info("Batches: " + batches.size + ", files seen: " + total.seen + ", kept: " + kept + ", cross batch duplicates: " + crossBatchDuplicates)

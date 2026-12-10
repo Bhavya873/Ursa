@@ -116,4 +116,113 @@ class CorpusBuilderSpec extends AnyFunSuite {
       sc.stop()
     }
   }
+
+  val gpl = "GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007\n"
+  val mit = "MIT License\n\nPermission is hereby granted, free of charge, to any person\n"
+  val apache = "Apache License\nVersion 2.0, January 2004\n"
+  val bsd = "Redistribution and use in source and binary forms, with or without modification\n"
+
+  test("repoLicense: none without a licence file, other for an unrecognised one") {
+    val none = Files.createTempDirectory("ursa-lic-none").toFile
+    write(none, "A.java", "class A {}\n")
+    assert(CorpusBuilder.repoLicense(none) == "none")
+    val other = Files.createTempDirectory("ursa-lic-other").toFile
+    write(other, "LICENSE", gpl)
+    assert(CorpusBuilder.repoLicense(other) == "other")
+    //only these three are permissive, so none and other are the ones --permissive-only excludes
+    assert(MergeCorpus.permissiveLicenses == Set("Apache-2.0", "MIT", "BSD"))
+    assert(!MergeCorpus.permissiveLicenses.contains("none") && !MergeCorpus.permissiveLicenses.contains("other"))
+  }
+
+  test("repoLicense: a dual licensed repo gets the permissive licence, whatever the file order") {
+    val dual = Files.createTempDirectory("ursa-lic-dual").toFile
+    write(dual, "LICENSE-APACHE", apache)
+    write(dual, "LICENSE-MIT", mit)
+    assert(CorpusBuilder.repoLicense(dual) == "Apache-2.0")
+    //the first file in name order is not permissive, a later one is
+    val mixed = Files.createTempDirectory("ursa-lic-mixed").toFile
+    write(mixed, "COPYING", gpl)
+    write(mixed, "LICENSE-MIT", mit)
+    assert(CorpusBuilder.repoLicense(mixed) == "MIT")
+    //no permissive file: the first one decides, as before
+    val none = Files.createTempDirectory("ursa-lic-nonperm").toFile
+    write(none, "COPYING", gpl)
+    write(none, "LICENSE.txt", "something else")
+    assert(CorpusBuilder.repoLicense(none) == "other")
+  }
+
+  //a/gpl (not permissive) and b/mit share Shared.java, c/bsd has its own file
+  def writeLicenceFixture(input: File): Unit = {
+    val shared = "public class Shared { int x = 1; }\n"
+    write(input, "a/gpl/LICENSE", gpl)
+    write(input, "a/gpl/Shared.java", shared)
+    write(input, "a/gpl/GplOnly.java", "class GplOnly {}\n")
+    write(input, "b/mit/LICENSE", mit)
+    write(input, "b/mit/Shared.java", shared)
+    write(input, "b/mit/MitOnly.java", "class MitOnly {}\n")
+    write(input, "c/bsd/LICENSE", bsd)
+    write(input, "c/bsd/BsdOnly.java", "class BsdOnly {}\n")
+  }
+
+  def withSpark[T](body: SparkSession => T): T = {
+    val sc = new SparkContext(new SparkConf().setAppName("corpus-licence-test").setMaster("local[2]"))
+    sc.setLogLevel("warn")
+    try body(SparkSession.builder().config(sc.getConf).getOrCreate()) finally sc.stop()
+  }
+
+  def build(spark: SparkSession, input: File, out: File, permissiveOnly: Boolean): String = {
+    val stats = new File(out.getParentFile, out.getName + ".json")
+    CorpusBuilder.buildCorpus(spark.sparkContext, input.getPath, out.getPath, stats.getPath, permissiveOnly)
+    new String(Files.readAllBytes(stats.toPath), StandardCharsets.UTF_8)
+  }
+
+  test("permissive only in the builder: a permissive repo keeps a file it shares with an excluded repo in the same batch") {
+    val dir = Files.createTempDirectory("ursa-corpus-permissive").toFile
+    val input = new File(dir, "raw")
+    writeLicenceFixture(input)
+    withSpark { spark =>
+      //without the filter the dedupe keeps the copy of a/gpl (smallest repo name) and b/mit loses it
+      val plain = new File(dir, "plain")
+      build(spark, input, plain, permissiveOnly = false)
+      val plainKept = spark.read.parquet(new File(plain, "corpus.parquet").getPath).collect().map(r => (r.getAs[String]("repo"), r.getAs[String]("path"))).toSet
+      assert(plainKept.contains(("a/gpl", "Shared.java")) && !plainKept.contains(("b/mit", "Shared.java")))
+
+      val out = new File(dir, "filtered")
+      val json = build(spark, input, out, permissiveOnly = true)
+      val kept = spark.read.parquet(new File(out, "corpus.parquet").getPath).collect().map(r => (r.getAs[String]("repo"), r.getAs[String]("path"))).toSet
+      assert(kept == Set(("b/mit", "Shared.java"), ("b/mit", "MitOnly.java"), ("c/bsd", "BsdOnly.java")))
+      //the excluded repo is not in repos.parquet but is recorded in the stats, like MergeCorpus records it
+      val repos = spark.read.parquet(new File(out, "repos.parquet").getPath).collect().map(r => (r.getAs[String]("repo"), r.getAs[Long]("fileCount"))).toMap
+      assert(repos == Map("b/mit" -> 2L, "c/bsd" -> 1L))
+      assert(json.contains("{\"repo\": \"a/gpl\", \"license\": \"other\", \"files\": 2}"))
+      assert(json.contains("\"excludedLicense\": 2"))
+      //seen 8 = kept 3 + 3 licence files + 2 excluded
+      assert(json.contains("\"filesSeen\": 8") && json.contains("\"filesKept\": 3") && json.contains("\"otherExtension\": 3") && json.contains("\"duplicate\": 0"))
+      val stats = MergeCorpus.readBatchStats(new File(dir, "filtered.json"))
+      assert(stats.excluded == Seq(ExcludedRepo("a/gpl", "other", 2)))
+      assert(stats.dropped("excludedLicense") == 2L && stats.dropped("otherExtension") == 3L)
+    }
+  }
+
+  test("permissive only changes nothing when no repo is excluded") {
+    val dir = Files.createTempDirectory("ursa-corpus-unchanged").toFile
+    val input = new File(dir, "raw")
+    writeLicenceFixture(input)
+    //only permissive repos: drop the gpl one
+    val gplDir = new File(input, "a")
+    def delete(f: File): Unit = { Option(f.listFiles()).foreach(_.foreach(delete)); f.delete() }
+    delete(gplDir)
+    withSpark { spark =>
+      def rows(out: File) = spark.read.parquet(new File(out, "corpus.parquet").getPath).collect().map(r => r.toSeq.map(_.toString)).map(_.mkString("|")).sorted.toSeq
+      def repoRows(out: File) = spark.read.parquet(new File(out, "repos.parquet").getPath).collect().map(r => r.toSeq.map(_.toString)).map(_.mkString("|")).sorted.toSeq
+      val plain = new File(dir, "plain")
+      val filtered = new File(dir, "filtered")
+      val plainJson = build(spark, input, plain, permissiveOnly = false)
+      val filteredJson = build(spark, input, filtered, permissiveOnly = true)
+      assert(filteredJson == plainJson)
+      assert(!filteredJson.contains("excluded"))
+      assert(rows(filtered) == rows(plain) && rows(plain).size == 3)
+      assert(repoRows(filtered) == repoRows(plain))
+    }
+  }
 }

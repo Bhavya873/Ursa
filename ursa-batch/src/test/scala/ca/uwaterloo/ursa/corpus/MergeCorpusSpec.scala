@@ -106,51 +106,101 @@ class MergeCorpusSpec extends AnyFunSuite {
     }
   }
 
-  test("permissive only drops repos under another licence and records them") {
+  def write(root: File, rel: String, content: String): Unit = {
+    val file = new File(root, rel)
+    file.getParentFile.mkdirs()
+    Files.write(file.toPath, content.getBytes(StandardCharsets.UTF_8))
+  }
+
+  //a/gpl (licence other) and b/mit share Shared.java, c/bsd has its own file; every repo has a licence file
+  def writeRaw(input: File): Unit = {
+    val shared = "public class Shared { int x = 1; }\n"
+    write(input, "a/gpl/LICENSE", "GNU GENERAL PUBLIC LICENSE Version 3\n")
+    write(input, "a/gpl/Shared.java", shared)
+    write(input, "a/gpl/GplOnly.java", "class GplOnly {}\n")
+    write(input, "b/mit/LICENSE", "Permission is hereby granted, free of charge, to any person\n")
+    write(input, "b/mit/Shared.java", shared)
+    write(input, "b/mit/MitOnly.java", "class MitOnly {}\n")
+    write(input, "c/bsd/LICENSE", "Redistribution and use in source and binary forms\n")
+    write(input, "c/bsd/BsdOnly.java", "class BsdOnly {}\n")
+  }
+
+  def text(file: File): String = new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8)
+
+  def keptSet(spark: SparkSession, merged: File): Set[(String, String)] =
+    spark.read.parquet(new File(merged, "corpus.parquet").getPath).collect().map(r => (r.getAs[String]("repo"), r.getAs[String]("path"))).toSet
+
+  test("permissive only in the builder keeps the shared file in the permissive repo through the merge") {
     val dir = Files.createTempDirectory("ursa-merge-permissive").toFile
-    val batches = new File(dir, "batches")
+    val raw = new File(dir, "raw")
+    writeRaw(raw)
     val sc = new SparkContext(new SparkConf().setAppName("merge-permissive").setMaster("local[2]"))
     sc.setLogLevel("warn")
     try {
       val spark = SparkSession.builder().config(sc.getConf).getOrCreate()
-      import spark.implicits._
-      def row(repo: String, path: String, sha: String, text: String) =
-        CorpusRow(repo, path, sha, CorpusBuilder.getLang(path), text.length.toLong, text)
-      //the other-licence repo has the smallest name, so without the filter it would win the shared file
-      val shared = "class Shared {}\n"
-      val gplOnly = "class GplOnly {}\n"
-      val mitOnly = "class MitOnly {}\n"
-      val one = new File(batches, "1")
-      Seq(row("a/gpl", "Shared.java", "sha-shared", shared), row("a/gpl", "GplOnly.java", "sha-gpl", gplOnly),
-        row("b/mit", "Shared.java", "sha-shared", shared), row("b/mit", "MitOnly.java", "sha-mit", mitOnly)).toDF()
-        .write.parquet(new File(one, "corpus.parquet").getPath)
-      Seq(RepoRow("a/gpl", "other", 2, 0, "a", "2026-01-01T00:00:00+00:00"), RepoRow("b/mit", "MIT", 2, 0, "b", "2026-01-01T00:00:00+00:00"),
-        RepoRow("c/bsd", "BSD", 0, 0, "c", "2026-01-01T00:00:00+00:00")).toDF()
-        .write.parquet(new File(one, "repos.parquet").getPath)
-      CorpusBuilder.writeStats(new File(one, "stats.json").getPath, 4, 4, Map(), 100, 100)
-
-      val all = new File(dir, "all")
-      MergeCorpus.mergeCorpus(sc, batches.getPath, all.getPath, new File(dir, "all.json").getPath)
-      assert(spark.read.parquet(new File(all, "corpus.parquet").getPath).count() == 3)
+      //one batch built through CorpusBuilder with the filter on
+      val batch = new File(dir, "batches/1")
+      CorpusBuilder.buildCorpus(sc, raw.getPath, batch.getPath, new File(batch, "stats.json").getPath, permissiveOnly = true)
 
       val output = new File(dir, "merged")
       val stats = new File(dir, "merged.json")
-      MergeCorpus.mergeCorpus(sc, batches.getPath, output.getPath, stats.getPath, permissiveOnly = true)
-      val corpus = spark.read.parquet(new File(output, "corpus.parquet").getPath).collect()
-        .map(r => (r.getAs[String]("repo"), r.getAs[String]("path"))).toSet
-      assert(corpus == Set(("b/mit", "Shared.java"), ("b/mit", "MitOnly.java")))
+      MergeCorpus.mergeCorpus(sc, new File(dir, "batches").getPath, output.getPath, stats.getPath, permissiveOnly = true)
+      //b/mit keeps the file it shares with the excluded a/gpl
+      assert(keptSet(spark, output) == Set(("b/mit", "Shared.java"), ("b/mit", "MitOnly.java"), ("c/bsd", "BsdOnly.java")))
       val repos = spark.read.parquet(new File(output, "repos.parquet").getPath).collect()
         .map(r => (r.getAs[String]("repo"), r.getAs[Long]("fileCount"))).toMap
-      assert(repos == Map("b/mit" -> 2L, "c/bsd" -> 0L))
-      val json = new String(Files.readAllBytes(stats.toPath), StandardCharsets.UTF_8)
-      assert(json.contains("\"filesKept\": 2"))
-      assert(json.contains("\"excludedLicense\": 2"))
+      assert(repos == Map("b/mit" -> 2L, "c/bsd" -> 1L))
+      val json = text(stats)
+      //the exclusion the builder recorded is in the merged stats, once, and is not counted twice as a drop
       assert(json.contains("{\"repo\": \"a/gpl\", \"license\": \"other\", \"files\": 2}"))
-      assert(json.contains("\"crossBatchDuplicates\": 0"))
-      //nothing excluded gives an empty list
-      assert(new String(Files.readAllBytes(new File(dir, "all.json").toPath), StandardCharsets.UTF_8).contains("\"excludedRepos\": []"))
+      assert(json.contains("\"excludedLicense\": 2"))
+      assert(json.contains("\"filesSeen\": 8") && json.contains("\"filesKept\": 3") && json.contains("\"crossBatchDuplicates\": 0"))
+      val merged = MergeCorpus.readBatchStats(stats)
+      assert(merged.excluded == Seq(ExcludedRepo("a/gpl", "other", 2)))
+      assert(merged.seen == merged.kept + merged.dropped.values.sum)
     } finally {
       sc.stop()
     }
+  }
+
+  test("permissive only in the merge still drops the repos of a batch built without the filter") {
+    val dir = Files.createTempDirectory("ursa-merge-permissive-late").toFile
+    val raw = new File(dir, "raw")
+    writeRaw(raw)
+    val sc = new SparkContext(new SparkConf().setAppName("merge-permissive-late").setMaster("local[2]"))
+    sc.setLogLevel("warn")
+    try {
+      val spark = SparkSession.builder().config(sc.getConf).getOrCreate()
+      val batch = new File(dir, "batches/1")
+      CorpusBuilder.buildCorpus(sc, raw.getPath, batch.getPath, new File(batch, "stats.json").getPath)
+
+      val all = new File(dir, "all")
+      MergeCorpus.mergeCorpus(sc, new File(dir, "batches").getPath, all.getPath, new File(dir, "all.json").getPath)
+      assert(keptSet(spark, all).size == 4)
+      //nothing excluded gives an empty list
+      assert(text(new File(dir, "all.json")).contains("\"excludedRepos\": []"))
+
+      val output = new File(dir, "merged")
+      val stats = new File(dir, "merged.json")
+      MergeCorpus.mergeCorpus(sc, new File(dir, "batches").getPath, output.getPath, stats.getPath, permissiveOnly = true)
+      //the batch dedupe had already given Shared.java to a/gpl, so b/mit has lost it: why the builder takes the flag too
+      assert(keptSet(spark, output) == Set(("b/mit", "MitOnly.java"), ("c/bsd", "BsdOnly.java")))
+      val json = text(stats)
+      assert(json.contains("\"excludedLicense\": 2"))
+      assert(json.contains("{\"repo\": \"a/gpl\", \"license\": \"other\", \"files\": 2}"))
+      assert(json.contains("\"filesKept\": 2"))
+    } finally {
+      sc.stop()
+    }
+  }
+
+  test("excluded repo names and licences are escaped in the stats json") {
+    val dir = Files.createTempDirectory("ursa-merge-escape").toFile
+    val file = new File(dir, "stats.json")
+    MergeCorpus.writeStats(file.getPath, BatchStats(1, 1, 1, 1, Map()), 0, 1, Seq(ExcludedRepo("a/\"b\"", "x\\y\"z", 3)))
+    val json = text(file)
+    assert(json.contains("{\"repo\": \"a/\\\"b\\\"\", \"license\": \"x\\\\y\\\"z\", \"files\": 3}"))
+    //and it reads back, as CorpusReport needs it
+    assert(MergeCorpus.readBatchStats(file).excluded == Seq(ExcludedRepo("a/\"b\"", "x\\y\"z", 3)))
   }
 }

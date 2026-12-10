@@ -2,6 +2,8 @@
  "input": "corpus-40-repos",
  "repoList": "eval/repos-40.txt",
  "reposCloned": 40,
+ "reposIndexed": 40,
+ "reposExcluded": 0,
  "reposFailed": 0,
  "merged": {
    "batches": 4,
@@ -24,6 +26,8 @@
   "Apache-2.0": 31,
   "MIT": 7,
   "BSD": 2
+ },
+ "excludedLicenseCounts": {
  },
  "repos": [
   {

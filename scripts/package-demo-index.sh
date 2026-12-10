@@ -2,7 +2,7 @@
 # packs a demo index into ursa-demo-index.tar.gz, ready to attach to a GitHub Release.
 # usage: scripts/package-demo-index.sh INDEX_DIR [OUT_FILE]
 # optional extras are copied into the tarball if they exist (set the env vars to point at them):
-#   RESULTS_DIR   directory with results/*.json   (default: results)
+#   RESULTS_DIR   directory with the results .json and .csv files, except *-synthetic.* and *-fixture.*   (default: results)
 #   RELATED_TERMS related-terms.jsonl             (default: related-terms.jsonl)
 #   REPO_RANK     repo_rank.tsv                   (default: repo_rank.tsv)
 #   REPOS         repos.tsv                       (default: repos.tsv)
@@ -43,10 +43,17 @@ if [ ! -s "$stage/content.bin" ] || [ ! -s "$stage/content.idx" ]; then
   exit 1
 fi
 rm -f "$stage/content.jsonl" "$stage/.content.jsonl.crc" "$stage/.content.bin.crc" "$stage/.content.idx.crc"
-if ls "$results_dir"/*.json >/dev/null 2>&1; then
-  mkdir -p "$stage/results"
-  cp "$results_dir"/*.json "$stage/results/"
-fi
+# every results .json and .csv ships (the Benchmarks page reads the csv tables too), except the synthetic and fixture
+# files: the page prefers the real files and fixtures are only for tests
+mkdir -p "$stage/results"
+for f in "$results_dir"/*.json "$results_dir"/*.csv; do
+  [ -f "$f" ] || continue
+  case "$(basename "$f")" in
+    *-synthetic.* | *-fixture.*) continue ;;
+  esac
+  cp "$f" "$stage/results/"
+done
+rmdir "$stage/results" 2>/dev/null || true
 for f in "$related_terms" "$repo_rank" "$repos"; do
   [ -f "$f" ] && cp "$f" "$stage/"
 done

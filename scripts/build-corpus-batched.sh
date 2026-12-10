@@ -5,8 +5,14 @@
 # resumable: a batch is skipped when <work>/batches/<n>/stats.json exists (CorpusBuilder writes it last, atomically) and
 # <n>/repos.list, saved after the build, equals the batch's repo list; otherwise the batch is rebuilt from scratch
 # repos.parquet records every repo's HEAD sha
-# a repo that cannot be cloned stops the run; with -k it is logged to <work>/failed.txt and the batch goes on without it
-# the merge drops the files of repos whose detected licence is not Apache-2.0, MIT or BSD and lists them as excludedRepos in the stats; -a keeps them
+# a repo that cannot be cloned stops the run; with -k it is logged to <work>/failed.txt (emptied at the start of every run,
+# it is only a log: the report derives failed repos from the repo list) and the batch goes on without it
+# licences: only repos detected as Apache-2.0, MIT or BSD are kept. A repo with no top level licence file (none) or an
+# unrecognised one (other, e.g. GPL) is excluded: CorpusBuilder drops its files before its duplicate check (so a permissive repo
+# keeps a file it shares with an excluded one) and MergeCorpus does it again for batches built without it. Excluded repos
+# are listed as excludedRepos in the stats. With several licence files the permissive one counts (LICENSE-APACHE + LICENSE-MIT).
+# -a keeps every repo (no licence filter anywhere)
+# a batch built earlier with other licence options is rebuilt (the options are saved as build.opts next to repos.list)
 # usage: scripts/build-corpus-batched.sh [-k] [-a] [-f repos-file] [-b batch-size] [-w work-dir] [-o out-dir] [-j clone-jobs]
 # defaults: eval/repos.txt, 10, data/batched-work, data/batched, 4
 set -euo pipefail
@@ -64,7 +70,7 @@ run_batch() {
   local name="${list##*/batch-}"
   local raw="$work/raw/$name"
   local dest="$work/batches/$name"
-  if [ -f "$dest/stats.json" ] && cmp -s "$list" "$dest/repos.list"; then
+  if [ -f "$dest/stats.json" ] && cmp -s "$list" "$dest/repos.list" && [ "$(cat "$dest/build.opts" 2>/dev/null)" = "permissive=$permissive" ]; then
     echo "skip batch $name (already built)"
     return 0
   fi
@@ -72,13 +78,15 @@ run_batch() {
   rm -rf "$raw" "$dest"
   echo "batch $name: $(wc -l < "$list" | tr -d ' ') repos"
   clone_batch "$list" "$raw"
-  "$root/scripts/run-local.sh" ca.uwaterloo.ursa.corpus.CorpusBuilder --input "$raw" --output "$dest" --stats "$dest/stats.json"
+  "$root/scripts/run-local.sh" ca.uwaterloo.ursa.corpus.CorpusBuilder --input "$raw" --output "$dest" --stats "$dest/stats.json" $permissive
   # stats.json is complete, so remember which repos this batch holds, then the clones are no longer needed
+  echo "permissive=$permissive" > "$dest/build.opts"
   cp "$list" "$dest/repos.list"
   rm -rf "$raw"
 }
 
 mkdir -p "$work/batches"
+: > "$work/failed.txt"
 split_batches
 if ! ls "$work"/lists/batch-* > /dev/null 2>&1; then
   echo "no repos in $file" >&2

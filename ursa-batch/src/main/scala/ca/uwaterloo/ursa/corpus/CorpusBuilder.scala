@@ -19,6 +19,9 @@ case class CorpusRow(repo: String, path: String, sha: String, lang: String, size
 //headSha and lastCommit come from the clone, so a deleted clone can be made again at the same commit
 case class RepoRow(repo: String, license: String, fileCount: Long, totalBytes: Long, headSha: String, lastCommit: String)
 
+//a repo left out of the corpus because of its licence, with the files it had after the skip rules
+case class ExcludedRepo(repo: String, license: String, files: Long)
+
 object CorpusBuilder {
   val log = Logger.getLogger(getClass().getName())
 
@@ -106,7 +109,9 @@ object CorpusBuilder {
     }
   }
 
-  //licence of a clone from its top level licence file, none when there is no such file
+  //licence of a clone from its top level licence files: none when there is no such file; with several files
+  //(dual licensed repos, e.g. LICENSE-APACHE and LICENSE-MIT) the first permissive one in name order, else the first file's
+  //only Apache-2.0, MIT and BSD count as permissive, so none and other are excluded by --permissive-only
   def repoLicense(repoDir: File): String = {
     val files = repoDir.listFiles()
     val licenseFiles = if (files == null) Array[File]() else files.filter { f =>
@@ -116,7 +121,8 @@ object CorpusBuilder {
     if (licenseFiles.isEmpty) {
       "none"
     } else {
-      detectLicense(new String(Files.readAllBytes(licenseFiles.head.toPath), StandardCharsets.UTF_8))
+      val detected = licenseFiles.map(f => detectLicense(new String(Files.readAllBytes(f.toPath), StandardCharsets.UTF_8))).toSeq
+      detected.find(MergeCorpus.permissiveLicenses.contains).getOrElse(detected.head)
     }
   }
 
@@ -179,11 +185,17 @@ object CorpusBuilder {
     if (Ordering[(String, String)].lteq((a.repo, a.path), (b.repo, b.path))) a else b
   }
 
-  //writes the counts by hand as json
-  def writeStats(path: String, seen: Long, kept: Long, droppedByReason: Map[String, Long], keptBytes: Long, seenBytes: Long): Unit = {
+  //the entries of the excludedRepos json list (shared with MergeCorpus)
+  def excludedJson(excluded: Seq[ExcludedRepo]): String = {
+    excluded.sortBy(_.repo).map(e => "\n    {\"repo\": " + CorpusReport.quote(e.repo) + ", \"license\": " + CorpusReport.quote(e.license) + ", \"files\": " + e.files + "}").mkString(",")
+  }
+
+  //writes the counts by hand as json; excludedRepos is written only when a repo was excluded, so a build without one is unchanged
+  def writeStats(path: String, seen: Long, kept: Long, droppedByReason: Map[String, Long], keptBytes: Long, seenBytes: Long, excluded: Seq[ExcludedRepo] = Seq()): Unit = {
     val reasons = droppedByReason.toSeq.sortBy(_._1).map { case (reason, count) => "    \"" + reason + "\": " + count }.mkString(",\n")
+    val excludedPart = if (excluded.isEmpty) "" else ",\n  \"excludedRepos\": [" + excludedJson(excluded) + "\n  ]"
     val json = "{\n  \"filesSeen\": " + seen + ",\n  \"filesKept\": " + kept + ",\n  \"bytesSeen\": " + seenBytes +
-      ",\n  \"bytesKept\": " + keptBytes + ",\n  \"filesDropped\": {\n" + reasons + "\n  }\n}\n"
+      ",\n  \"bytesKept\": " + keptBytes + ",\n  \"filesDropped\": {\n" + reasons + "\n  }" + excludedPart + "\n}\n"
     val file = new File(path)
     if (file.getAbsoluteFile.getParentFile != null) {
       file.getAbsoluteFile.getParentFile.mkdirs()
@@ -194,13 +206,16 @@ object CorpusBuilder {
     Files.move(temp.toPath, file.toPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
   }
 
-  //runs the whole job on a spark context
-  def buildCorpus(sc: SparkContext, input: String, output: String, statsPath: String): Unit = {
+  //runs the whole job on a spark context; with permissiveOnly the files of repos whose licence is not Apache-2.0, MIT or BSD
+  //are dropped before the duplicate check, so a file shared with a permissive repo stays in that repo
+  def buildCorpus(sc: SparkContext, input: String, output: String, statsPath: String, permissiveOnly: Boolean = false): Unit = {
     val outputDir = new Path(output)
     outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
 
     //one task per repo reads and classifies its files
     val repos = listRepos(input)
+    val licenses = repos.map { case (repo, dir) => (repo, repoLicense(new File(dir))) }.toMap
+    val excludedLicense = if (permissiveOnly) licenses.filterNot { case (_, license) => MergeCorpus.permissiveLicenses.contains(license) } else Map[String, String]()
     val candidates = sc.parallelize(repos.toSeq, math.max(1, repos.length)).flatMap { case (repo, dir) => readRepo(repo, dir) }.cache()
 
     //counts of what was seen and why files were dropped
@@ -208,19 +223,24 @@ object CorpusBuilder {
     val seenBytes = candidates.map(_.sizeBytes).fold(0L)(_ + _)
     val droppedByReason = candidates.filter(_.reason != "").map(c => (c.reason, 1L)).reduceByKey(_ + _).collect().toMap
 
-    //drops exact duplicate content across repos
+    //files of excluded repos are one more drop reason, so seen = kept + dropped still holds
     val clean = candidates.filter(_.reason == "")
-    val unique = clean.map(c => (c.sha, c)).reduceByKey(pickCopy).values.cache()
+    val excludedFiles = if (excludedLicense.isEmpty) Map[String, Long]() else clean.filter(c => excludedLicense.contains(c.repo)).map(c => (c.repo, 1L)).reduceByKey(_ + _).collectAsMap().toMap
+    val excluded = excludedLicense.toSeq.map { case (repo, license) => ExcludedRepo(repo, license, excludedFiles.getOrElse(repo, 0L)) }
+    val eligible = if (excludedLicense.isEmpty) clean else clean.filter(c => !excludedLicense.contains(c.repo))
+
+    //drops exact duplicate content across repos
+    val unique = eligible.map(c => (c.sha, c)).reduceByKey(pickCopy).values.cache()
     val kept = unique.count()
     val keptBytes = unique.map(_.sizeBytes).fold(0L)(_ + _)
-    val duplicates = clean.count() - kept
+    val duplicates = eligible.count() - kept
 
     //repo metadata from the clones
     val keptByRepo = unique.map(c => (c.repo, (1L, c.sizeBytes))).reduceByKey((a, b) => (a._1 + b._1, a._2 + b._2)).collectAsMap()
-    val repoRows = repos.map { case (repo, dir) =>
+    val repoRows = repos.filterNot { case (repo, _) => excludedLicense.contains(repo) }.map { case (repo, dir) =>
       val (count, bytes) = keptByRepo.getOrElse(repo, (0L, 0L))
       val (headSha, lastCommit) = repoCommit(new File(dir))
-      RepoRow(repo, repoLicense(new File(dir)), count, bytes, headSha, lastCommit)
+      RepoRow(repo, licenses(repo), count, bytes, headSha, lastCommit)
     }.toSeq
 
     //parquet output
@@ -230,7 +250,9 @@ object CorpusBuilder {
       .write.parquet(new Path(output, "corpus.parquet").toString)
     repoRows.toDF().write.parquet(new Path(output, "repos.parquet").toString)
 
-    writeStats(statsPath, seen, kept, droppedByReason + ("duplicate" -> duplicates), keptBytes, seenBytes)
+    val dropped = droppedByReason + ("duplicate" -> duplicates) ++ (if (excluded.isEmpty) Map[String, Long]() else Map("excludedLicense" -> excluded.map(_.files).sum))
+    writeStats(statsPath, seen, kept, dropped, keptBytes, seenBytes, excluded)
+    excluded.foreach(e => log.warn("Excluded repo " + e.repo + " (licence " + e.license + "), " + e.files + " files"))
     log.info("Files seen: " + seen + ", kept: " + kept + ", duplicates dropped: " + duplicates)
   }
 
@@ -244,7 +266,7 @@ object CorpusBuilder {
     val sc = new SparkContext(conf)
     sc.setLogLevel("warn")
 
-    buildCorpus(sc, args.input(), args.output(), args.stats())
+    buildCorpus(sc, args.input(), args.output(), args.stats(), args.permissiveOnly())
     sc.stop()
   }
 }
