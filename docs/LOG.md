@@ -90,3 +90,7 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - `clone.sh` adds the target of a root licence symlink to the sparse set (`scripts/test-clone-symlink.sh`, local `file://` repo; the same script fails with that step removed).
 - `IndexStore.content` returns None on a truncated or corrupt `content.bin`; the hit stays without a snippet.
 - `ExportTokens` drops comment lines holding `@author` before tokenizing (Guava's "charles", "fry" under `cache`). The PMI job was not rerun.
+
+## 2026-12-10: phase 6 step 11, old UI removed
+- Removed `explorer.html`, `explorer.js`, `explorer.css`, `walkthrough.js` and the broken `docs/screenshots/benchmarks-dark.png`. `healthApi` in `api.js` is no longer exported (only `cachedHealth` uses it). `UI.md` rewritten, `docs/server.md` static-UI list updated, `.claude/worktrees/` added to `.gitignore`. Screenshots are regenerated in a later step.
+- `scripts/mvn.sh -B -q test` passes for all modules.
