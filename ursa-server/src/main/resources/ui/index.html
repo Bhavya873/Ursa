@@ -3,124 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ursa code search</title>
-  <meta name="description" content="Search Java and Scala code across open-source repositories.">
+  <title>ursa</title>
+  <meta name="description" content="Keyword search over Java and Scala code in open-source repositories.">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header>
-    <h1>Ursa</h1>
-    <p>Search Java and Scala code across open-source repositories.</p>
-    <p id="scope" class="muted">Keyword search across Java and Scala code</p>
-    <p id="collection" class="muted"></p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/" data-nav>ursa</a>
+      <form id="search-form" class="search" role="search">
+        <div class="field">
+          <input id="q" type="text" name="q" aria-label="Search code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/">
+          <span class="keyhint" aria-hidden="true">/</span>
+        </div>
+        <button type="submit" class="visually-hidden" tabindex="-1">Search</button>
+      </form>
+      <nav aria-label="Pages">
+        <a href="/" aria-current="page" data-nav>Search</a>
+        <a href="/how.html">How it works</a>
+        <a href="/benchmarks.html">Benchmarks</a>
+      </nav>
+    </div>
   </header>
 
-  <main>
-    <form id="search-form" role="search">
-      <label for="q">Search code</label>
-      <div class="field">
-        <input id="q" type="search" autocomplete="off" spellcheck="false" maxlength="200" placeholder="rate limiter" required>
-        <button type="submit" class="primary">Search</button>
-      </div>
-    </form>
-
-    <p class="examples">
-      Try an example:
-      <button type="button" data-query="rate limiter">Limit requests</button>
-      <button type="button" data-query="loading cache">Cache data</button>
-      <button type="button" data-query="splitter">Split text</button>
-    </p>
-
-    <section aria-labelledby="results-heading">
-      <h2 id="results-heading" class="visually-hidden">Results</h2>
-      <form id="filters" hidden>
-        <fieldset>
-          <legend>Match</legend>
-          <label><input type="radio" name="mode" value="and" checked> All words</label>
-          <label><input type="radio" name="mode" value="or"> Any word</label>
-        </fieldset>
-        <fieldset>
-          <legend>Language</legend>
-          <label><input type="radio" name="language" value="" checked> Any</label>
-          <label><input type="radio" name="language" value="java"> Java</label>
-          <label><input type="radio" name="language" value="scala"> Scala</label>
-        </fieldset>
-      </form>
-      <p id="status" role="status"></p>
-      <div id="message" hidden></div>
-      <ol id="results"></ol>
-      <details id="tech" hidden>
-        <summary>Technical details</summary>
-        <p id="tech-summary"></p>
-        <div class="table-scroll"><table id="tech-table"></table></div>
-        <p id="tech-server" class="muted"></p>
-      </details>
+  <main class="page">
+    <section id="intro">
+      <p id="collection">Keyword search over Java and Scala code from open-source repositories.</p>
+      <p class="examples">Examples:
+        <a href="/?q=rate+limiter" data-nav class="mono">rate limiter</a>
+        <a href="/?q=loading+cache" data-nav class="mono">loading cache</a>
+        <a href="/?q=splitter" data-nav class="mono">splitter</a>
+      </p>
     </section>
 
-    <p class="more">
-      <button type="button" id="example-toggle" aria-expanded="false" aria-controls="example">Add a searchable example</button>
-      <button type="button" id="how-button">How search works</button>
-    </p>
-    <p id="example-note" class="muted"></p>
-
-    <section id="example" aria-labelledby="example-heading" hidden>
-      <h2 id="example-heading">Add a searchable example</h2>
-      <p class="muted">Temporary example. It is removed when the server restarts.</p>
-      <ol class="stages">
-        <li>
-          <h3>Choose a name</h3>
-          <label for="example-name">Function name</label>
-          <input id="example-name" type="text" autocomplete="off" spellcheck="false" maxlength="41">
-          <p id="name-status" role="status"></p>
-        </li>
-        <li>
-          <h3>Add example</h3>
-          <button type="button" id="example-add" class="primary" disabled>Add example</button>
-        </li>
-        <li>
-          <h3>Find it</h3>
-          <p id="find-status" role="status">After adding, Ursa searches for the example and shows it.</p>
-          <p id="find-metrics"></p>
-          <p id="find-actions"></p>
-        </li>
-      </ol>
+    <section id="search-area" hidden>
+      <h1 class="visually-hidden">Results</h1>
+      <div id="summary" class="summary secondary small">
+        <span id="count" role="status"></span>
+        <span class="group" role="group" aria-label="Language">
+          <span aria-hidden="true">Language:</span>
+          <button type="button" class="toggle" data-lang="" aria-pressed="true">All</button>
+          <button type="button" class="toggle" data-lang="java" aria-pressed="false">Java</button>
+          <button type="button" class="toggle" data-lang="scala" aria-pressed="false">Scala</button>
+        </span>
+        <span class="group" role="group" aria-label="Match">
+          <span aria-hidden="true">Match:</span>
+          <button type="button" class="toggle" data-mode="and" aria-pressed="true">all words</button>
+          <button type="button" class="toggle" data-mode="or" aria-pressed="false">any word</button>
+        </span>
+        <span id="related" class="related" hidden></span>
+      </div>
+      <p id="message" class="note" hidden></p>
+      <ol id="results" class="results"></ol>
     </section>
   </main>
 
-  <footer class="muted">
-    <p><a href="/explorer.html">Pipeline Explorer</a> &middot; <a href="/explorer.html#results">Benchmark results</a></p>
-    <p>Every result links to its source repository; check the license there before reuse.</p>
+  <footer class="page footer muted small">
+    <p>Results link to their source repositories. Check each licence before reuse.</p>
   </footer>
-
-  <dialog id="walkthrough" aria-labelledby="walk-heading">
-    <div class="dialog-top">
-      <h2 id="walk-heading">Illustrated walkthrough</h2>
-      <button type="button" id="walk-close">Close</button>
-    </div>
-    <p class="muted">An illustration of how Ursa works, not a live view of the server.</p>
-    <p id="walk-context"></p>
-    <ol id="walk-steps"></ol>
-    <div id="walk-diagram" aria-hidden="true"></div>
-    <h3 id="walk-title"></h3>
-    <p id="walk-sentence" aria-live="polite"></p>
-    <p id="walk-fact"></p>
-    <details>
-      <summary>Technical details</summary>
-      <p id="walk-detail"></p>
-    </details>
-    <p class="dialog-buttons">
-      <button type="button" id="walk-back">Back</button>
-      <span id="walk-count">Step 1 of 4</span>
-      <button type="button" id="walk-next" class="primary">Next</button>
-      <button type="button" id="walk-replay">Replay</button>
-    </p>
-    <section id="walk-built" aria-labelledby="built-heading" hidden>
-      <h3 id="built-heading">How the main index is really built</h3>
-      <p class="muted">A separate offline job, not part of the demo.</p>
-      <ol id="built-steps"></ol>
-    </section>
-    <p id="walk-index" class="muted"></p>
-  </dialog>
 
   <script type="module" src="/main.js"></script>
 </body>

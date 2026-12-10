@@ -73,6 +73,10 @@ export function searchApi(query, options = {}) {
   return request(url, { signal: options.signal });
 }
 
+export function relatedApi(term, signal) {
+  return request("/api/related?term=" + encodeURIComponent(term), { signal });
+}
+
 export function healthApi() {
   return request("/api/health");
 }
