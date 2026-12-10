@@ -50,17 +50,17 @@ AdaptiveSparkPlan isFinalPlan=true
       +- *(2) BroadcastHashJoin [repo#33], [repo#68], LeftOuter, BuildRight, false
          :- *(2) Filter (isnotnull(sizeBytes#37L) AND (sizeBytes#37L > 10000))
          :  +- *(2) ColumnarToRow
-         :     +- FileScan parquet [repo#33,path#34,sizeBytes#37L] Batched: true, DataFilters: [isnotnull(sizeBytes#37L), (sizeBytes#37L > 10000)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
+         :     +- FileScan parquet [repo#33,path#34,sizeBytes#37L] Batched: true, DataFilters: [isnotnull(sizeBytes#37L), (sizeBytes#37L > 10000)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/corpus.parq..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
          +- BroadcastQueryStage 0
             +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2071]
                +- *(1) Filter isnotnull(repo#68)
-                  +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+                  +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
 +- == Initial Plan ==
    TakeOrderedAndProject(limit=20, orderBy=[repo_rank#368 DESC NULLS LAST,repo#33 ASC NULLS FIRST,path#34 ASC NULLS FIRST], output=[repo#33,path#34,sizeBytes#37L,repo_rank#368])
    +- Project [repo#33, path#34, sizeBytes#37L, coalesce(pagerank#69, 0.0) AS repo_rank#368]
       +- BroadcastHashJoin [repo#33], [repo#68], LeftOuter, BuildRight, false
          :- Filter (isnotnull(sizeBytes#37L) AND (sizeBytes#37L > 10000))
-         :  +- FileScan parquet [repo#33,path#34,sizeBytes#37L] Batched: true, DataFilters: [isnotnull(sizeBytes#37L), (sizeBytes#37L > 10000)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
+         :  +- FileScan parquet [repo#33,path#34,sizeBytes#37L] Batched: true, DataFilters: [isnotnull(sizeBytes#37L), (sizeBytes#37L > 10000)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/corpus.parq..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
          +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2060]
             +- Filter isnotnull(repo#68)
-               +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+               +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>

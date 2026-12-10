@@ -54,11 +54,11 @@ AdaptiveSparkPlan isFinalPlan=true
          :        +- Exchange hashpartitioning(repo#33, 8), ENSURE_REQUIREMENTS, [plan_id=1138]
          :           +- *(1) HashAggregate(keys=[repo#33], functions=[partial_sum(sizeBytes#37L), partial_count(1)], output=[repo#33, sum#225L, count#226L])
          :              +- *(1) ColumnarToRow
-         :                 +- FileScan parquet [repo#33,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
+         :                 +- FileScan parquet [repo#33,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/corpus.parq..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
          +- BroadcastQueryStage 1
             +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=1155]
                +- *(2) Filter isnotnull(repo#68)
-                  +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+                  +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
 +- == Initial Plan ==
    TakeOrderedAndProject(limit=20, orderBy=[repo_rank#216 DESC NULLS LAST,repo#33 ASC NULLS FIRST], output=[repo#33,bytes#214L,n_files#215L,repo_rank#216])
    +- Project [repo#33, bytes#214L, n_files#215L, coalesce(pagerank#69, 0.0) AS repo_rank#216]
@@ -66,7 +66,7 @@ AdaptiveSparkPlan isFinalPlan=true
          :- HashAggregate(keys=[repo#33], functions=[sum(sizeBytes#37L), count(1)], output=[repo#33, bytes#214L, n_files#215L])
          :  +- Exchange hashpartitioning(repo#33, 8), ENSURE_REQUIREMENTS, [plan_id=1119]
          :     +- HashAggregate(keys=[repo#33], functions=[partial_sum(sizeBytes#37L), partial_count(1)], output=[repo#33, sum#225L, count#226L])
-         :        +- FileScan parquet [repo#33,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
+         :        +- FileScan parquet [repo#33,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/corpus.parq..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
          +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=1122]
             +- Filter isnotnull(repo#68)
-               +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+               +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>

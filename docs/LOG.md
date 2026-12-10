@@ -92,20 +92,25 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - `ExportTokens` drops comment lines holding `@author` before tokenizing (Guava's "charles", "fry" under `cache`). The PMI job was not rerun.
 
 ## 2026-12-10: phase 7 step 1, 40-repo corpus run (local Spark, no cluster)
-Input `eval/repos-40.txt` (26 Java, 14 Scala), anonymous https clones, data under `data/corpus40/` (gitignored). Disk free: 12 GB before, 11 GB after the corpus build, 9.7 GB at the lowest (after BuildIndex), 11 GB at the end. `data/corpus40` is 293 MB with the 44.6 MB tarball.
-### What ran
-- `scripts/build-corpus-batched.sh -f eval/repos-40.txt -b 10 -k`: 4 batches, 0 failed repos, about 4 minutes by wall clock (clone and build). Merged: 22,482 files seen, 21,012 kept (148,421,610 bytes), 1,391 duplicates dropped, 0 cross-batch duplicates. Licences: 31 Apache-2.0, 6 MIT, 2 BSD, 1 `other` (`qos-ch/slf4j`).
-- Licence rule: only Apache-2.0, MIT and BSD go into the index, so `qos-ch/slf4j` (284 files, 1,121,508 bytes) was filtered out of `corpus.parquet` and `repos.parquet` (copy in `data/corpus40/corpus-permissive`). The detector returns `other` for it; the slf4j licence file is an MIT text, so this is probably a detector miss, left for the user to decide. Index corpus: 39 repos, 20,728 files, 147,300,102 bytes. `results/corpus-stats.json` carries per-repo licences.
-- BuildIndex streaming, 8 partitions: 20,728 docs, 362,427 terms, 22,342,971 tokens, build 112.3 s. `scripts/measure-index.sh ... corpus-40-repos 8` (a3 vs streaming, separate runs): a3 97.7 s and streaming 56.8 s build time (`results/build.json`). `CompressionStudy`: 4,606,255 postings, raw 12.0 B/posting, gap+fixed 8.08, gap+VLong/VInt 2.26 (5.31x) (`results/compression.json`).
-- ExportTokens (`--max-tokens 200`) 9.5 s, 20,728 lines. StripesPMI (Hadoop local runner, `--threshold 10 --maxTokens 40 --reducers 2`) 18.7 s total, 368,140 job-2 reduce output records (`results/mr-stripes-corpus40.json`). RelatedTerms: 4,375 terms. Related terms for `cache` no longer include author names.
-- `scripts/run-mr-compare.sh` was skipped: it only generates a synthetic input and cannot read the real tokens, so no `mr-pairs-vs-stripes-corpus40.json`.
-- ImportGraph 11.8 s: 185,114 import statements, 85,736 resolved edges (coverage 0.463), 77,007 distinct file edges, 114 distinct repo-to-repo edges (the pilot had 5). PageRank (20 iterations) 8.7 s with `--ids`, repo ranks in `repo_rank.tsv` (39 repos). Top file is guava `GwtCompatible.java`.
-- EnrichJoins (`--input-label corpus-40-repos`, 3 runs, parquet and text) 14.4 s: `results/joins.json`, `results/join-plans/`.
-- Index dir assembled as for the pilot (`docs.tsv`, `postings/`, `content.bin`/`content.idx`, `stats.json`, `repos.tsv`, `repo_rank.tsv`, `related-terms.jsonl`, `build-metrics.json`, `results/`): 61 MB.
-- `scripts/bench-queries.sh` on the new index, 51 queries, 255 samples, 0 zero-hit queries (`backoff` now has hits): p50 20.6 ms, p95 59.4 ms, p99 131.9 ms (`results/query-latency.json`).
-- Server on port 8094 answered all six sanity queries. Package: `ursa-demo-index.tar.gz` 44,594,598 bytes (not uploaded).
+Input `eval/repos-40.txt` (26 Java, 14 Scala), anonymous https clones, data under `data/corpus40/` (gitignored). Disk free: 12 GB before, 11 GB after (never below 11 GB in the second run); `data/corpus40` is 252 MB with the 45 MB tarball.
+### First run and the licence bug
+The first run (corpus 06854bd) detected `qos-ch/slf4j` as licence `other` and left it out of the index (39 repos, 20,728 files). That was a detector bug, not a licence problem: slf4j's `LICENSE.txt` has "free  of charge" with two spaces, and `CorpusBuilder.detectLicense` matched exact substrings. The numbers of that run were replaced by the rerun below.
+### Fixes (second run)
+- `detectLicense` collapses every run of whitespace to one space before matching. Tests: slf4j's first lines (double space) are MIT, an MIT text wrapped over lines and tabs is MIT, Apache and BSD still match, unknown text is `other`.
+- `MergeCorpus --permissive-only` (`Conf.permissiveOnly`, on by default in `scripts/build-corpus-batched.sh`, `-a` turns it off) drops the files of repos whose licence is not Apache-2.0, MIT or BSD before the duplicate check, adds an `excludedLicense` drop reason and lists `excludedRepos` (repo, licence, files) in the merged stats. Test in `MergeCorpusSpec`. This replaces the throwaway helper that wrote `corpus-permissive` (deleted).
+- `CompressionStudy --label` sets the `input` field; `results/compression.json` now says `corpus-40-repos`.
+- `scripts/start-server.sh` runs `$JAVA_HOME/bin/java` when it is executable, else `java` from the PATH. The Dockerfile runs on `eclipse-temurin:17-jre`, which has `java` on the PATH and sets JAVA_HOME to the same JDK, so it still starts.
+### What ran (second run)
+- Deleted only batch `aac` (the one with slf4j); `scripts/build-corpus-batched.sh -f eval/repos-40.txt -b 10 -k` re-cloned and rebuilt it, skipped the other three batches, and merged with `--permissive-only` (18 s wall). 40 of 40 repos cloned, 0 failed. 22,482 files seen, 21,012 kept (148,421,610 bytes), 1,391 duplicates, 0 cross-batch duplicates, `excludedRepos` empty. Licences: 31 Apache-2.0, 7 MIT, 2 BSD (`results/corpus-stats.json`, with per-repo licences). The first batch run took about 2 minutes (the earlier "4 minutes" estimate was wrong).
+- BuildIndex streaming, 8 partitions: 21,012 docs, 364,609 terms, 22,506,585 tokens, build 41.4 s (43 s wall). `scripts/measure-index.sh ... corpus-40-repos 8` (145 s): a3 71.0 s, streaming 54.5 s build time (`results/build.json`). Compression: 4,660,129 postings, raw 12.0 B/posting, gap+fixed 8.08, gap+VLong/VInt 2.26 (5.31x) (`results/compression.json`).
+- ExportTokens 7 s (`--max-tokens 200`). StripesPMI (Hadoop local runner, `--threshold 10 --maxTokens 40 --reducers 2`) 15 s: job 1 2.7 s, job 2 11.4 s, 372,240 reduce output records (`results/mr-stripes-corpus40.json`, `input` added after the job wrote it, counters untouched). RelatedTerms: 4,416 terms; the related terms for `cache` hold no author names.
+- `scripts/run-mr-compare.sh` skipped: it only generates a synthetic input, so there is no `mr-pairs-vs-stripes-corpus40.json`.
+- ImportGraph 9 s: 186,281 import statements, 86,515 resolved edges (coverage 0.465), 77,752 distinct file edges, 120 distinct repo-to-repo edges (the pilot had 5). PageRank (20 iterations) 9 s, `repo_rank.tsv` has 40 repos, top file guava `GwtCompatible.java`.
+- EnrichJoins (`--input-label corpus-40-repos`) 17 s: `results/joins.json` (21,012 files, 40 repos, 40 ranks).
+- Index dir assembled as for the pilot with `content.bin`/`content.idx`: 63 MB.
+- `scripts/bench-queries.sh`, 51 queries, 255 samples, 0 zero-hit queries: p50 20.3 ms, p95 62.7 ms, p99 120.9 ms (`results/query-latency.json`).
+- Server on port 8094 (started with the new `start-server.sh` and `JAVA_HOME`) answered the six sanity queries; stopped afterwards. Tarball `ursa-demo-index.tar.gz` 45,055,446 bytes, not uploaded.
 ### Problems
-- `scripts/start-server.sh` uses the system `java`, which is the x86 Temurin and fails with "Bad CPU type". Fixed for this run by putting the Homebrew JDK first on `PATH`; the script is not changed.
-- `package-demo-index.sh` copies the whole worktree `results/` into the tarball, including synthetic and fixture files.
-- `results/compression.json` records the index path as its `input` instead of a label; `pagerank-top20.csv` has no label field (csv).
-- `results/mr-stripes-corpus40.json`: the `input` field was added after the job wrote it; the counters are untouched.
+- `scripts/start-server.sh` used the x86 system `java` ("Bad CPU type"): fixed above.
+- `package-demo-index.sh` copies the whole worktree `results/` into the tarball, including synthetic and fixture files; left alone.
+- `pagerank-top20.csv` has no label field (csv).

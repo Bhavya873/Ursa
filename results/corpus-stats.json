@@ -17,26 +17,13 @@
    "generated": 2,
    "minified": 5,
    "otherExtension": 49
-  }
- },
- "permissiveOnly": {
-  "repos": 39,
-  "filesKept": 20728,
-  "bytesKept": 147300102,
-  "excludedForLicense": [
-   {
-    "repo": "qos-ch/slf4j",
-    "license": "other",
-    "fileCount": 284,
-    "totalBytes": 1121508
-   }
-  ]
+  },
+  "excludedRepos": []
  },
  "licenseCounts": {
   "Apache-2.0": 31,
-  "MIT": 6,
-  "BSD": 2,
-  "other": 1
+  "MIT": 7,
+  "BSD": 2
  },
  "repos": [
   {
@@ -156,8 +143,8 @@
    "license": "Apache-2.0",
    "fileCount": 704,
    "totalBytes": 6744413,
-   "headSha": "4c0be86603686df5536a11aeda0edcc244b519c0",
-   "lastCommit": "2026-12-10T11:00:29-08:00"
+   "headSha": "9b5cd24e755280672fc78c110a021f2f3e7db54f",
+   "lastCommit": "2026-12-10T11:38:44-08:00"
   },
   {
    "repo": "brettwooldridge/HikariCP",
@@ -281,7 +268,7 @@
   },
   {
    "repo": "qos-ch/slf4j",
-   "license": "other",
+   "license": "MIT",
    "fileCount": 284,
    "totalBytes": 1121508,
    "headSha": "69d28be9fba7a9c0072dfbac8cbee8e40bb965d5",

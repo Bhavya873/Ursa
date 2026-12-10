@@ -20,6 +20,7 @@ object CompressionStudy {
     mainOptions = Seq(input, output)
     val input = opt[String](descr = "index directory written by BuildIndex", required = true)
     val output = opt[String](descr = "output json file", required = false, default = Some("results/compression.json"))
+    val label = opt[String](descr = "value of the \"input\" field in the json (default: the index directory)", required = false)
     verify()
   }
 
@@ -67,6 +68,6 @@ object CompressionStudy {
     val outputPath = new Path(args.output())
     val fs = outputPath.getFileSystem(hadoopConf)
     fs.delete(outputPath, true)
-    BuildIndex.writeText(fs, outputPath, toJson(args.input(), result))
+    BuildIndex.writeText(fs, outputPath, toJson(args.label.getOrElse(args.input()), result))
   }
 }

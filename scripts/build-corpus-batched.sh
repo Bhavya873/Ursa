@@ -6,7 +6,8 @@
 # <n>/repos.list, saved after the build, equals the batch's repo list; otherwise the batch is rebuilt from scratch
 # repos.parquet records every repo's HEAD sha
 # a repo that cannot be cloned stops the run; with -k it is logged to <work>/failed.txt and the batch goes on without it
-# usage: scripts/build-corpus-batched.sh [-k] [-f repos-file] [-b batch-size] [-w work-dir] [-o out-dir] [-j clone-jobs]
+# the merge drops the files of repos whose detected licence is not Apache-2.0, MIT or BSD and lists them as excludedRepos in the stats; -a keeps them
+# usage: scripts/build-corpus-batched.sh [-k] [-a] [-f repos-file] [-b batch-size] [-w work-dir] [-o out-dir] [-j clone-jobs]
 # defaults: eval/repos.txt, 10, data/batched-work, data/batched, 4
 set -euo pipefail
 
@@ -17,15 +18,17 @@ work="$root/data/batched-work"
 out="$root/data/batched"
 jobs=4
 keep_going=0
-while getopts "kf:b:w:o:j:" opt; do
+permissive="--permissive-only"
+while getopts "kaf:b:w:o:j:" opt; do
   case "$opt" in
     k) keep_going=1 ;;
+    a) permissive="" ;;
     f) file="$OPTARG" ;;
     b) size="$OPTARG" ;;
     w) work="$OPTARG" ;;
     o) out="$OPTARG" ;;
     j) jobs="$OPTARG" ;;
-    *) echo "usage: $0 [-k] [-f repos-file] [-b batch-size] [-w work-dir] [-o out-dir] [-j clone-jobs]" >&2; exit 2 ;;
+    *) echo "usage: $0 [-k] [-a] [-f repos-file] [-b batch-size] [-w work-dir] [-o out-dir] [-j clone-jobs]" >&2; exit 2 ;;
   esac
 done
 
@@ -87,5 +90,5 @@ for list in "$work"/lists/batch-*; do
 done
 
 echo "merging batches into $out"
-"$root/scripts/run-local.sh" ca.uwaterloo.ursa.corpus.MergeCorpus --input "$work/batches" --output "$out" --stats "$out/corpus-stats.json"
+"$root/scripts/run-local.sh" ca.uwaterloo.ursa.corpus.MergeCorpus --input "$work/batches" --output "$out" --stats "$out/corpus-stats.json" $permissive
 echo "done: $out/corpus.parquet, $out/repos.parquet, $out/corpus-stats.json"

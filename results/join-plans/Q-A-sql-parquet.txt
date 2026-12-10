@@ -44,19 +44,19 @@ AdaptiveSparkPlan isFinalPlan=true
                +- *(2) Project [coalesce(if ((license#52 = )) null else license#52, UNKNOWN) AS _groupingexpression#142]
                   +- *(2) BroadcastHashJoin [repo#33], [repo#51], LeftOuter, BuildRight, false
                      :- *(2) ColumnarToRow
-                     :  +- FileScan parquet [repo#33] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
+                     :  +- FileScan parquet [repo#33] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/corpus.parq..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
                      +- BroadcastQueryStage 0
                         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=640]
                            +- *(1) Filter isnotnull(repo#51)
                               +- *(1) ColumnarToRow
-                                 +- FileScan parquet [repo#51,license#52] Batched: true, DataFilters: [isnotnull(repo#51)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+                                 +- FileScan parquet [repo#51,license#52] Batched: true, DataFilters: [isnotnull(repo#51)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repos.parquet], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
 +- == Initial Plan ==
    HashAggregate(keys=[_groupingexpression#142], functions=[count(1)], output=[license#137, n_files#138L])
    +- Exchange hashpartitioning(_groupingexpression#142, 8), ENSURE_REQUIREMENTS, [plan_id=618]
       +- HashAggregate(keys=[_groupingexpression#142], functions=[partial_count(1)], output=[_groupingexpression#142, count#144L])
          +- Project [coalesce(if ((license#52 = )) null else license#52, UNKNOWN) AS _groupingexpression#142]
             +- BroadcastHashJoin [repo#33], [repo#51], LeftOuter, BuildRight, false
-               :- FileScan parquet [repo#33] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
+               :- FileScan parquet [repo#33] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/corpus.parq..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
                +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=613]
                   +- Filter isnotnull(repo#51)
-                     +- FileScan parquet [repo#51,license#52] Batched: true, DataFilters: [isnotnull(repo#51)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+                     +- FileScan parquet [repo#51,license#52] Batched: true, DataFilters: [isnotnull(repo#51)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repos.parquet], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>

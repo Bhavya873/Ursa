@@ -48,17 +48,17 @@ AdaptiveSparkPlan isFinalPlan=true
    +- *(2) Project [repo#380, path#381, sizeBytes#384L, coalesce(pagerank#399, 0.0) AS repo_rank#715]
       +- *(2) BroadcastHashJoin [repo#380], [repo#398], LeftOuter, BuildRight, false
          :- *(2) Filter (isnotnull(sizeBytes#384L) AND (sizeBytes#384L > 10000))
-         :  +- FileScan csv [repo#380,path#381,sizeBytes#384L] Batched: false, DataFilters: [isnotnull(sizeBytes#384L), (sizeBytes#384L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
+         :  +- FileScan csv [repo#380,path#381,sizeBytes#384L] Batched: false, DataFilters: [isnotnull(sizeBytes#384L), (sizeBytes#384L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
          +- BroadcastQueryStage 0
             +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3889]
                +- *(1) Filter isnotnull(repo#398)
-                  +- FileScan csv [repo#398,pagerank#399] Batched: false, DataFilters: [isnotnull(repo#398)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+                  +- FileScan csv [repo#398,pagerank#399] Batched: false, DataFilters: [isnotnull(repo#398)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
 +- == Initial Plan ==
    TakeOrderedAndProject(limit=20, orderBy=[repo_rank#715 DESC NULLS LAST,repo#380 ASC NULLS FIRST,path#381 ASC NULLS FIRST], output=[repo#380,path#381,sizeBytes#384L,repo_rank#715])
    +- Project [repo#380, path#381, sizeBytes#384L, coalesce(pagerank#399, 0.0) AS repo_rank#715]
       +- BroadcastHashJoin [repo#380], [repo#398], LeftOuter, BuildRight, false
          :- Filter (isnotnull(sizeBytes#384L) AND (sizeBytes#384L > 10000))
-         :  +- FileScan csv [repo#380,path#381,sizeBytes#384L] Batched: false, DataFilters: [isnotnull(sizeBytes#384L), (sizeBytes#384L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
+         :  +- FileScan csv [repo#380,path#381,sizeBytes#384L] Batched: false, DataFilters: [isnotnull(sizeBytes#384L), (sizeBytes#384L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
          +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3878]
             +- Filter isnotnull(repo#398)
-               +- FileScan csv [repo#398,pagerank#399] Batched: false, DataFilters: [isnotnull(repo#398)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+               +- FileScan csv [repo#398,pagerank#399] Batched: false, DataFilters: [isnotnull(repo#398)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
