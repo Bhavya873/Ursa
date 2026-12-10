@@ -14,14 +14,22 @@ export function githubUrl(hit) {
 
 // Same repo, same file name and identical snippet lines as an earlier hit: that hit is a copy.
 // Returns rows [{ hit, copies: [hit, ...] }] in the original order.
+// The row shows the copy with the shortest path; the others become its "more copies".
+// A snippet that is empty or only blank and brace lines says nothing, so such hits are never folded.
 export function foldHits(hits) {
   const rows = [];
   const seen = new Map();
   for (const hit of hits) {
-    const key = hit.repo + "\n" + fileName(hit) + "\n" + hit.snippet.map((l) => l.text).join("\n");
-    const earlier = hit.demo ? null : seen.get(key);
+    const key = hit.repo + "\n" + hit.lang + "\n" + fileName(hit) + "\n" + hit.snippet.map((l) => l.text).join("\n");
+    const meaningful = hit.snippet.some((l) => !["", "{", "}"].includes(l.text.trim()));
+    const earlier = hit.demo || !meaningful ? null : seen.get(key);
     if (earlier) {
-      earlier.copies.push(hit);
+      if (hit.path.length < earlier.hit.path.length) {
+        earlier.copies.push(earlier.hit);
+        earlier.hit = hit;
+      } else {
+        earlier.copies.push(hit);
+      }
     } else {
       const row = { hit, copies: [] };
       seen.set(key, row);
@@ -34,6 +42,8 @@ export function foldHits(hits) {
 // The code snippet: a line-number gutter, matched ranges wrapped in <mark>.
 function renderSnippet(lines) {
   const pre = el("pre", { class: "code" });
+  const widest = Math.max(...lines.map((l) => String(l.line).length), 1);
+  pre.style.setProperty("--gutter", widest + "ch");
   for (const line of lines) {
     const src = el("span", { class: "src" });
     let position = 0;
@@ -73,13 +83,18 @@ function countText(df) {
   return "in " + df.toLocaleString("en-US") + (df === 1 ? " file" : " files");
 }
 
-function renderWhy(hit, termStats) {
+function formatWeight(w) {
+  if (typeof w !== "number") return "w";
+  return Number.isInteger(w) ? w.toFixed(1) : String(w);
+}
+
+function renderWhy(hit, termStats, rankWeight) {
   const s = hit.score;
   const dfOf = new Map((termStats || []).map((t) => [t.term, t.df]));
   const body = el("div", { class: "why-body" }, [
     el("p", { text: "text match (BM25) " + s.bm25.toFixed(2) }),
-    el("p", { text: "repo rank " + s.repoRank.toFixed(2) }),
-    el("p", { text: "final " + s.final.toFixed(2) + " = " + s.bm25.toFixed(2) + " × (1 + w × " + s.repoRank.toFixed(2) + ")" })
+    el("p", { text: "repo rank (PageRank) " + s.repoRank.toFixed(2) }),
+    el("p", { text: "final " + s.final.toFixed(2) + " = " + s.bm25.toFixed(2) + " × (1 + " + formatWeight(rankWeight) + " × " + s.repoRank.toFixed(2) + ")" })
   ]);
   const matched = hit.matchedTerms.map((t) => (dfOf.has(t) ? t + " " + countText(dfOf.get(t)) : t));
   if (matched.length) body.append(el("p", { text: "matched: " + matched.join(", ") }));
@@ -97,11 +112,11 @@ function renderCopies(copies) {
   return p;
 }
 
-export function renderRow(row, termStats) {
+export function renderRow(row, termStats, rankWeight) {
   const li = el("li", { class: "hit" }, [
     renderHead(row.hit),
     renderSnippet(row.hit.snippet),
-    renderWhy(row.hit, termStats)
+    renderWhy(row.hit, termStats, rankWeight)
   ]);
   if (row.copies.length) li.append(renderCopies(row.copies));
   return li;

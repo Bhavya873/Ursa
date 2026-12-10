@@ -245,7 +245,7 @@ pre.code {
 
 pre.code mark { background: var(--mark); color: inherit; }
 
-.code .ln { display: grid; grid-template-columns: 4ch 1fr; column-gap: var(--s3); }
+.code .ln { display: grid; grid-template-columns: var(--gutter, 4ch) 1fr; column-gap: var(--s3); }
 .code .gutter { color: var(--muted); text-align: right; user-select: none; }
 .code .src { min-height: 1.5em; }
 

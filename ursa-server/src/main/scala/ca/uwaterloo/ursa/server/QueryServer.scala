@@ -122,6 +122,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     "numDocs" -> store.stats.numDocs,
     "numTerms" -> store.numTerms,
     "numRepos" -> store.numRepos,
+    "rankWeight" -> config.rankWeight,
     "generation" -> store.stats.generation,
     "subset" -> true
   )

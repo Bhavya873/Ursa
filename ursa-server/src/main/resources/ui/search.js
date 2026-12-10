@@ -1,14 +1,13 @@
 // The search page: the URL holds the query and filters, the page shows what the URL says.
 // Keyword search (BM25) over Java and Scala code, not semantic search.
 //
-// Tested example queries on the pilot index (5,433 files, 9 repos), all-words mode:
+// Tested example queries on the pilot index, all-words mode:
 //   "rate limiter"  -> guava RateLimiterTest.java, RateLimiter.java (guava/src), RateLimiter.java (android/guava/src)
 //   "loading cache" -> guava LoadingCache.java, ForwardingLoadingCache.java, EmptyCachesTest.java
 //   "splitter"      -> guava Splitter.java (guava/src), Splitter.java (android/guava/src), SplitterTest.java
 import { clear, el } from "./dom.js";
-import { describeError, relatedApi, searchApi, startRequest, wasCancelled } from "./api.js";
+import { cachedHealth, describeError, relatedApi, searchApi, startRequest, wasCancelled } from "./api.js";
 import { foldHits, renderRow } from "./results.js";
-import { session } from "./session.js";
 
 const input = document.querySelector("#q");
 const intro = document.querySelector("#intro");
@@ -20,6 +19,8 @@ const list = document.querySelector("#results");
 
 // What the URL says: query, language ("" = all) and mode ("and" or "or").
 let state = { q: "", lang: "", mode: "and" };
+// The count line of the results on screen, so a failed search can put it back.
+let renderedCount = "";
 
 function stateFromSearch(search) {
   const p = new URLSearchParams(search);
@@ -53,6 +54,11 @@ function show(next) {
     run();
   } else {
     startRequest();
+    list.classList.remove("loading");
+    clear(list);
+    message.hidden = true;
+    renderedCount = "";
+    countEl.textContent = "";
     document.title = "ursa";
     intro.hidden = false;
     area.hidden = true;
@@ -102,21 +108,22 @@ export function initSearch() {
 async function run() {
   const signal = startRequest();
   const s = state;
-  const previousCount = countEl.textContent;
   document.title = s.q + " - ursa";
   intro.hidden = true;
   area.hidden = false;
+  message.hidden = true;
   countEl.textContent = "Searching…";
   list.classList.add("loading");
   try {
     const res = await searchApi(s.q, { mode: s.mode, lang: s.lang, k: 10, signal });
-    session.search = { query: s.q, res };
+    const health = await cachedHealth();
+    if (signal.aborted) return;
     list.classList.remove("loading");
-    render(res, signal);
+    render(res, signal, health ? health.rankWeight : undefined);
   } catch (err) {
-    if (wasCancelled(err)) return;
+    if (signal.aborted || wasCancelled(err)) return;
     list.classList.remove("loading");
-    countEl.textContent = previousCount;
+    countEl.textContent = renderedCount;
     // earlier results stay on screen, with a short note
     showMessage(describeError(err) + (list.children.length ? " Showing the previous results." : ""), "Retry", run, true);
   }
@@ -135,12 +142,13 @@ function showMessage(text, actionLabel, onAction, isError) {
   message.hidden = false;
 }
 
-function render(res, signal) {
+function render(res, signal, rankWeight) {
   message.hidden = true;
   clear(list);
-  countEl.textContent = res.total.toLocaleString("en-US") + (res.total === 1 ? " file" : " files") + " · " + Math.round(res.tookMs) + " ms";
+  renderedCount = res.total.toLocaleString("en-US") + (res.total === 1 ? " file" : " files") + " · " + Math.round(res.tookMs) + " ms";
+  countEl.textContent = renderedCount;
   for (const row of foldHits(res.hits)) {
-    list.append(renderRow(row, res.termStats));
+    list.append(renderRow(row, res.termStats, rankWeight));
   }
   if (res.hits.length === 0) showEmpty();
   loadRelated(res, signal);
