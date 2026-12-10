@@ -4,21 +4,21 @@
  "reposCloned": 40,
  "reposFailed": 0,
  "merged": {
-  "batches": 4,
-  "filesSeen": 22482,
-  "filesKept": 21012,
-  "bytesSeen": 159379021,
-  "bytesKept": 148421610,
-  "crossBatchDuplicates": 0,
-  "filesDropped": {
-   "binary": 2,
-   "duplicate": 1391,
-   "excludedDir": 21,
-   "generated": 2,
-   "minified": 5,
-   "otherExtension": 49
-  },
-  "excludedRepos": []
+   "batches": 4,
+   "filesSeen": 22482,
+   "filesKept": 21012,
+   "bytesSeen": 159379021,
+   "bytesKept": 148421610,
+   "crossBatchDuplicates": 0,
+   "filesDropped": {
+     "binary": 2,
+     "duplicate": 1391,
+     "excludedDir": 21,
+     "generated": 2,
+     "minified": 5,
+     "otherExtension": 49
+   },
+   "excludedRepos": []
  },
  "licenseCounts": {
   "Apache-2.0": 31,

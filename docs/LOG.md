@@ -127,3 +127,15 @@ The first run (corpus 06854bd) detected `qos-ch/slf4j` as licence `other` and le
 - Behind Railway's proxy the rate limit would apply to the proxy address unless `URSA_TRUST_PROXY=true`; added to `docs/deploy.md`, untested on Railway.
 - An empty `INDEX_URL` image crash-looped (`missing stats.json`), contradicting the Dockerfile comment and README. Fixed: the build now fails with a message when `INDEX_URL` is empty; README line updated.
 - The local docker CLI has no buildx (legacy builder), so `--progress` is not available.
+
+## 2026-12-10: phase 7 step 2, run-pipeline.sh and CorpusReport
+The steps after the batched corpus build had been run by throwaway scripts, and `results/corpus-stats.json` came from a scratch script with `reposFailed` typed in. Now they are repo code.
+- `CorpusReport` (Spark, `ursa-batch`) writes `corpus-stats.json` from `repos.parquet`, the merged `corpus-stats.json` of `MergeCorpus` and (optionally) `failed.txt` for `reposFailed`. Unit test `CorpusReportSpec` on a three-repo fixture.
+- `StripesPMI` and `PairsPMI` take `--label`, which becomes the `input` field of the metrics file (it was added by hand).
+- `scripts/measure-index.sh` takes an optional results dir as 4th argument (it always wrote to the repo's `results/`).
+- `scripts/run-pipeline.sh CORPUS_DIR INDEX_DIR LABEL RESULTS_DIR` runs: build, CorpusReport, BuildIndex (streaming, 8 partitions), measure-index, CompressionStudy, ExportTokens, StripesPMI (Hadoop local runner), RelatedTerms, ImportGraph, PageRank, EnrichJoins, assembles the index dir, bench-queries. Usage in `docs/pipeline.md`.
+- First try failed at the PMI step: the script used the x86 `java` on the PATH. Fixed with the same homebrew `JAVA_HOME` fallback as `mvn.sh` and `run-local.sh`. The rerun was done after deleting the half-built index dir.
+### Rerun on the 40-repo corpus (`data/corpus40/corpus`, new index dir, results to a temp dir)
+Step wall times (s): build 15, report 3, buildindex 36, measure 111, compression 1, tokens 6, pmi 14, related 1, importgraph 8, pagerank 7, joins 10, bench 9.
+Compared with the committed results of step 1: corpus-stats (all fields), compression, importgraph-stats, MapReduce counters, build.json counts, joins row counts, `stats.json`, `docs.tsv`, `content.bin`/`content.idx`, `repo_rank.tsv`, `repos.tsv` and `related-terms.jsonl` are identical. Only timings, `generatedAt`, the `indexDir` path, the expression ids in `join-plans/*.txt` and the sequence-file sync markers in `postings/part-*` (same total size) differ. The rerun's results files replaced the committed ones; `data/corpus40/index` is now the rerun (the old one is `index-prev`), tarball regenerated.
+Latency (rerun): p50 17.5 ms, p95 51.9 ms, p99 108.1 ms (step 1 run: 20.3, 62.7, 120.9).

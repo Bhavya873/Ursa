@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # builds the index with both strategies and records timing and memory proxies in results/build.json
-# usage: scripts/measure-index.sh [corpusDir] [label] [partitions]
+# usage: scripts/measure-index.sh [corpusDir] [label] [partitions] [resultsDir]
+#   resultsDir is where build.json goes (default: results in the repo)
 #   corpusDir holds corpus.parquet; without it a synthetic toy corpus is generated and labelled synthetic-toy
 # memory proxies recorded per strategy:
 #   maxHeldPostings: the most postings one task kept in memory (a whole partition for a3, one term for streaming)
@@ -10,6 +11,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 corpus="${1:-}"
 label="${2:-}"
 partitions="${3:-4}"
+results_dir="${4:-$root/results}"
 if [ -d /opt/homebrew/opt/openjdk@17 ]; then
   export JAVA_HOME=/opt/homebrew/opt/openjdk@17
 fi
@@ -43,6 +45,6 @@ for strategy in a3 streaming; do
   runs="$runs${runs:+,}{\"strategy\":\"$strategy\",\"wallSeconds\":$wall,\"metrics\":$metrics}"
 done
 
-mkdir -p "$root/results"
-echo "{\"input\":\"$label\",\"partitions\":$partitions,\"runs\":[$runs]}" > "$root/results/build.json"
-cat "$root/results/build.json"
+mkdir -p "$results_dir"
+echo "{\"input\":\"$label\",\"partitions\":$partitions,\"runs\":[$runs]}" > "$results_dir/build.json"
+cat "$results_dir/build.json"
