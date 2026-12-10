@@ -65,3 +65,15 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - qemu segfaults at container start: namenode and datanode1 each exited with code 139/1 (`envtoconf.py` / `touch` segfault) on first `cluster-up.sh`; `docker restart` fixed them. datanode1 then spun at 200-290% CPU for minutes and needed another restart.
 - Mid scaling run, the namenode went to a 200% CPU spin and `hdfs dfs -cat` hung; after `docker restart` it still did not answer for 20+ minutes. The remaining scaling runs (the 3rd run of 2w-p4, partitions 8 and 16) were not completed. In-partition aggregation on/off is not exposed by BuildIndex, so not measured.
 - Colima clock is UTC; container timestamps differ from host time by 5 hours.
+
+## 2026-12-10: phase 2 step 3, source-only clones, batched corpus, compressed snippet text
+### What ran
+- Tests: `scripts/mvn.sh -B -q test` for all modules (see commit); new specs `ContentCodecSpec`, `ContentStoreSpec` (server), `MergeCorpusSpec`, plus a git test in `CorpusBuilderSpec`. `BuildIndexSpec` now checks `content.bin`/`content.idx` instead of `content.jsonl`.
+- `scripts/clone.sh -j 2` on `scopt/scopt` and `apache/commons-text` into a temp dir (source-only), and a plain `git clone --depth 1` of the same two repos into another temp dir. `CorpusBuilder` on both gave the same 248 kept files and the same sorted (repo, path, sha, size) rows, the same bytes kept (2,293,845), the same licences (Apache-2.0, MIT), HEAD shas and commit dates. Disk: commons-text 3.1 MB vs 4.3 MB, scopt 0.4 MB vs 0.5 MB. `filesSeen` 252 vs 337 and `otherExtension` 2 vs 87 (non-source files are not checked out).
+- `scripts/build-corpus-batched.sh -b 1` on those two repos: two batches, clones deleted after each, rerun skipped both batches, merged corpus has the same 248 rows (same row hash as the plain clones), `crossBatchDuplicates` 0.
+- `CompressContent` on a copy of `data/pilot-index` (read only, original untouched): `results/content-compression.json`. 5,433 docs, `content.jsonl` 50,770,272 bytes, `content.bin` 11,381,977 + `content.idx` 95,611 bytes (ratio 4.42). Reading 1,000 random docs, median of 3 runs: 5,636,523 us from `content.jsonl`, 46,044 us from `content.bin`. Every doc matched both ways.
+- `scripts/package-demo-index.sh` on a jsonl-only copy converted it and shipped `content.bin` and `content.idx` only (tarball 14.5 MB).
+### Noticed
+- The old jsonl read is slow mostly because `RandomAccessFile.readLine` reads one byte at a time; the speedup is not only from compression.
+- Per-document gzip is 11.4 MB where gzip of the whole file was 7.0 MB: the price of random access.
+- The full repo list was not cloned; the corpus-wide effect on disk is not measured.

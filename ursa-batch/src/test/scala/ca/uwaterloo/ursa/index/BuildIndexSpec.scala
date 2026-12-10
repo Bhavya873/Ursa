@@ -7,6 +7,7 @@ import org.apache.spark.sql.SparkSession
 import org.scalatest.funsuite.AnyFunSuite
 
 import ca.uwaterloo.ursa.common.Bm25
+import ca.uwaterloo.ursa.common.ContentCodec
 import ca.uwaterloo.ursa.common.PostingsCodec
 import ca.uwaterloo.ursa.common.Tokenizer
 
@@ -55,9 +56,9 @@ class BuildIndexSpec extends AnyFunSuite {
     val streamingBytes = IndexReader.readPostingBytes(streamingDir).map { case (t, b) => (t, b.toSeq) }.toMap
     assert(a3Bytes == streamingBytes)
     assert(a3Bytes.nonEmpty)
-    for (name <- Seq("docs.tsv", "content.jsonl")) {
-      val left = new String(Files.readAllBytes(java.nio.file.Paths.get(a3Dir, name)), "UTF-8")
-      val right = new String(Files.readAllBytes(java.nio.file.Paths.get(streamingDir, name)), "UTF-8")
+    for (name <- Seq("docs.tsv", "content.bin", "content.idx")) {
+      val left = Files.readAllBytes(java.nio.file.Paths.get(a3Dir, name)).toSeq
+      val right = Files.readAllBytes(java.nio.file.Paths.get(streamingDir, name)).toSeq
       assert(left == right)
     }
   }
@@ -74,9 +75,14 @@ class BuildIndexSpec extends AnyFunSuite {
     assert(math.abs(stats.avgDocLen - naiveTokenLens.sum.toDouble / 50) < 1e-9)
     assert(stats.numTerms == naivePostings.size.toLong)
     assert(stats.generation == 1)
-    val lines = new String(Files.readAllBytes(java.nio.file.Paths.get(streamingDir, "content.jsonl")), "UTF-8").split("\n")
-    assert(lines.length == 50)
-    assert(lines.head.startsWith("{\"docId\":0,\"content\":\""))
+    //content.idx points at one gzip member per document in content.bin
+    val bin = Files.readAllBytes(java.nio.file.Paths.get(streamingDir, "content.bin"))
+    val idx = new String(Files.readAllBytes(java.nio.file.Paths.get(streamingDir, "content.idx")), "UTF-8").split("\n").toSeq
+      .flatMap(line => ContentCodec.parseIndexLine(line))
+    assert(idx.map(_._1) == (0L until 50L))
+    idx.foreach { case (docId, (offset, length)) =>
+      assert(ContentCodec.decompress(bin.slice(offset.toInt, offset.toInt + length)) == sortedFiles(docId.toInt).content)
+    }
   }
 
   private val queries: Seq[String] = Seq(

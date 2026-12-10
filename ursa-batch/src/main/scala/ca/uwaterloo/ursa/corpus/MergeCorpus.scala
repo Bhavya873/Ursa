@@ -1,0 +1,120 @@
+package ca.uwaterloo.ursa.corpus
+
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+
+import ca.uwaterloo.ursa.{Conf, Config}
+import org.apache.hadoop.fs.Path
+import org.apache.log4j._
+import org.apache.spark.SparkContext
+import org.apache.spark.sql.SparkSession
+
+//counts one CorpusBuilder run wrote to its stats json
+case class BatchStats(seen: Long, kept: Long, seenBytes: Long, keptBytes: Long, dropped: Map[String, Long])
+
+//merges the batch outputs of scripts/build-corpus-batched.sh into one corpus
+//input is the directory that holds one directory per batch, each with corpus.parquet, repos.parquet and stats.json
+object MergeCorpus {
+  val log = Logger.getLogger(getClass().getName())
+
+  //batch directories that finished, in name order
+  def listBatches(input: String): Seq[File] = {
+    val dirs = Option(new File(input).listFiles()).getOrElse(Array[File]()).filter(_.isDirectory).sortBy(_.getName)
+    dirs.filter(dir => new File(dir, "corpus.parquet").isDirectory && new File(dir, "stats.json").isFile).toSeq
+  }
+
+  //reads the json CorpusBuilder.writeStats wrote: four totals, then one count per drop reason
+  def readBatchStats(file: File): BatchStats = {
+    val text = new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8)
+    val counts = "\"(\\w+)\":\\s*(\\d+)".r.findAllMatchIn(text).map(m => (m.group(1), m.group(2).toLong)).toSeq
+    val totals = Set("filesSeen", "filesKept", "bytesSeen", "bytesKept")
+    val byName = counts.filter(c => totals.contains(c._1)).toMap
+    val dropped = counts.filter(c => !totals.contains(c._1)).toMap
+    BatchStats(byName("filesSeen"), byName("filesKept"), byName("bytesSeen"), byName("bytesKept"), dropped)
+  }
+
+  //adds the counts of two batches, drop reasons are summed by name
+  def addStats(a: BatchStats, b: BatchStats): BatchStats = {
+    val reasons = (a.dropped.keySet ++ b.dropped.keySet).map(reason => (reason, a.dropped.getOrElse(reason, 0L) + b.dropped.getOrElse(reason, 0L))).toMap
+    BatchStats(a.seen + b.seen, a.kept + b.kept, a.seenBytes + b.seenBytes, a.keptBytes + b.keptBytes, reasons)
+  }
+
+  //keeps the copy with the smallest repo name, then smallest path (same rule as CorpusBuilder)
+  def pickRow(a: CorpusRow, b: CorpusRow): CorpusRow = {
+    if (Ordering[(String, String)].lteq((a.repo, a.path), (b.repo, b.path))) a else b
+  }
+
+  //a repo listed twice keeps one row
+  def pickRepo(a: RepoRow, b: RepoRow): RepoRow = {
+    if (a.headSha <= b.headSha) a else b
+  }
+
+  //writes the merged counts by hand as json; filesDropped.duplicate includes the cross batch copies
+  def writeStats(path: String, total: BatchStats, crossBatchDuplicates: Long, batches: Int): Unit = {
+    val reasons = total.dropped.toSeq.sortBy(_._1).map { case (reason, count) => "    \"" + reason + "\": " + count }.mkString(",\n")
+    val json = "{\n  \"batches\": " + batches + ",\n  \"filesSeen\": " + total.seen + ",\n  \"filesKept\": " + total.kept +
+      ",\n  \"bytesSeen\": " + total.seenBytes + ",\n  \"bytesKept\": " + total.keptBytes +
+      ",\n  \"crossBatchDuplicates\": " + crossBatchDuplicates + ",\n  \"filesDropped\": {\n" + reasons + "\n  }\n}\n"
+    val file = new File(path)
+    if (file.getAbsoluteFile.getParentFile != null) {
+      file.getAbsoluteFile.getParentFile.mkdirs()
+    }
+    Files.write(file.toPath, json.getBytes(StandardCharsets.UTF_8))
+  }
+
+  //runs the whole merge on a spark context
+  def mergeCorpus(sc: SparkContext, input: String, output: String, statsPath: String): Unit = {
+    val outputDir = new Path(output)
+    outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
+
+    val batches = listBatches(input)
+    if (batches.isEmpty) {
+      throw new IllegalArgumentException("no finished batch in " + input)
+    }
+    val spark = SparkSession.builder().config(sc.getConf).getOrCreate()
+    import spark.implicits._
+
+    //every batch already dropped its own duplicates, so what is left is shared between batches
+    val rows = spark.read.parquet(batches.map(b => new File(b, "corpus.parquet").getPath): _*).as[CorpusRow].rdd
+    val unique = rows.map(row => (row.sha, row)).reduceByKey(pickRow).values.cache()
+    val rowsRead = batches.map(b => readBatchStats(new File(b, "stats.json")).kept).sum
+    val kept = unique.count()
+    val keptBytes = unique.map(_.sizeBytes).fold(0L)(_ + _)
+    val crossBatchDuplicates = rowsRead - kept
+
+    //repo metadata of every batch, with the file counts of the merged corpus
+    val keptByRepo = unique.map(row => (row.repo, (1L, row.sizeBytes))).reduceByKey((a, b) => (a._1 + b._1, a._2 + b._2)).collectAsMap()
+    val repoRows = spark.read.parquet(batches.map(b => new File(b, "repos.parquet").getPath): _*).as[RepoRow].rdd
+      .map(repo => (repo.repo, repo)).reduceByKey(pickRepo).values.collect().sortBy(_.repo).map { repo =>
+      val (count, bytes) = keptByRepo.getOrElse(repo.repo, (0L, 0L))
+      repo.copy(fileCount = count, totalBytes = bytes)
+    }.toSeq
+
+    //parquet output
+    unique.toDF().write.parquet(new Path(output, "corpus.parquet").toString)
+    repoRows.toDF().write.parquet(new Path(output, "repos.parquet").toString)
+
+    //counts are the sums over the batches, the cross batch copies are one more kind of duplicate
+    val summed = batches.map(b => readBatchStats(new File(b, "stats.json"))).reduce(addStats)
+    val duplicates = summed.dropped.getOrElse("duplicate", 0L) + crossBatchDuplicates
+    val total = summed.copy(kept = kept, keptBytes = keptBytes, dropped = summed.dropped + ("duplicate" -> duplicates))
+    writeStats(statsPath, total, crossBatchDuplicates, batches.size)
+    log.info("Batches: " + batches.size + ", files seen: " + total.seen + ", kept: " + kept + ", cross batch duplicates: " + crossBatchDuplicates)
+  }
+
+  def main(argv: Array[String]): Unit = {
+    val args = new Conf(argv)
+
+    log.info("Input: " + args.input())
+    log.info("Output: " + args.output())
+    log.info("Stats: " + args.stats())
+
+    val conf = Config.sparkConf("MergeCorpus", args)
+    val sc = new SparkContext(conf)
+    sc.setLogLevel("warn")
+
+    mergeCorpus(sc, args.input(), args.output(), args.stats())
+    sc.stop()
+  }
+}

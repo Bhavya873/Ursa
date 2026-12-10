@@ -16,7 +16,8 @@ case class Candidate(repo: String, path: String, sha: String, lang: String, size
 
 //output rows
 case class CorpusRow(repo: String, path: String, sha: String, lang: String, sizeBytes: Long, content: String)
-case class RepoRow(repo: String, license: String, fileCount: Long, totalBytes: Long)
+//headSha and lastCommit come from the clone, so a deleted clone can be made again at the same commit
+case class RepoRow(repo: String, license: String, fileCount: Long, totalBytes: Long, headSha: String, lastCommit: String)
 
 object CorpusBuilder {
   val log = Logger.getLogger(getClass().getName())
@@ -118,6 +119,23 @@ object CorpusBuilder {
     }
   }
 
+  //head commit sha and its committer date (iso 8601) of a clone, both empty when git cannot say
+  def repoCommit(repoDir: File): (String, String) = {
+    val gitDir = new File(repoDir, ".git")
+    if (!gitDir.exists()) {
+      ("", "")
+    } else {
+      try {
+        val process = new ProcessBuilder("git", "--git-dir=" + gitDir.getAbsolutePath, "log", "-1", "--format=%H%n%cI")
+          .redirectErrorStream(true).start()
+        val output = scala.io.Source.fromInputStream(process.getInputStream, "UTF-8").getLines().toSeq
+        if (process.waitFor() == 0 && output.length == 2) (output(0).trim, output(1).trim) else ("", "")
+      } catch {
+        case _: java.io.IOException => ("", "")
+      }
+    }
+  }
+
   //repos are two levels down: input/owner/repo
   def listRepos(input: String): Array[(String, String)] = {
     val owners = Option(new File(input).listFiles()).getOrElse(Array[File]()).filter(_.isDirectory).sortBy(_.getName)
@@ -197,7 +215,8 @@ object CorpusBuilder {
     val keptByRepo = unique.map(c => (c.repo, (1L, c.sizeBytes))).reduceByKey((a, b) => (a._1 + b._1, a._2 + b._2)).collectAsMap()
     val repoRows = repos.map { case (repo, dir) =>
       val (count, bytes) = keptByRepo.getOrElse(repo, (0L, 0L))
-      RepoRow(repo, repoLicense(new File(dir)), count, bytes)
+      val (headSha, lastCommit) = repoCommit(new File(dir))
+      RepoRow(repo, repoLicense(new File(dir)), count, bytes, headSha, lastCommit)
     }.toSeq
 
     //parquet output

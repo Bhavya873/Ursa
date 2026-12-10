@@ -1,5 +1,6 @@
 package ca.uwaterloo.ursa.index
 
+import java.io.BufferedOutputStream
 import java.io.OutputStream
 import java.io.PrintWriter
 import java.util.Locale
@@ -20,6 +21,7 @@ import org.apache.spark.storage.StorageLevel
 import org.apache.spark.util.AccumulatorV2
 import org.rogach.scallop._
 
+import ca.uwaterloo.ursa.common.ContentCodec
 import ca.uwaterloo.ursa.common.PostingsCodec
 import ca.uwaterloo.ursa.common.Tokenizer
 
@@ -184,18 +186,25 @@ object BuildIndex {
     }
   }
 
-  //writes docs.tsv and content.jsonl in docId order, one file at a time through the driver
+  //writes docs.tsv, content.bin and content.idx in docId order, one file at a time through the driver
+  //content.bin is one gzip member per document, content.idx says where each member starts and how long it is
   def writeDocFiles(docs: RDD[AnalyzedDoc], fs: FileSystem, outputDir: Path): Unit = {
     val tsvOut = new PrintWriter(new java.io.OutputStreamWriter(fs.create(new Path(outputDir, "docs.tsv")), "UTF-8"))
-    val jsonOut = new PrintWriter(new java.io.OutputStreamWriter(fs.create(new Path(outputDir, "content.jsonl")), "UTF-8"))
+    val binOut = new BufferedOutputStream(fs.create(new Path(outputDir, ContentCodec.binName)))
+    val idxOut = new PrintWriter(new java.io.OutputStreamWriter(fs.create(new Path(outputDir, ContentCodec.idxName)), "UTF-8"))
     try {
+      var offset = 0L
       docs.toLocalIterator.foreach(doc => {
         tsvOut.print(docLine(doc) + "\n")
-        jsonOut.print("{\"docId\":" + doc.docId + ",\"content\":\"" + escapeJson(doc.content) + "\"}\n")
+        val member = ContentCodec.compress(doc.content)
+        binOut.write(member)
+        idxOut.print(ContentCodec.indexLine(doc.docId, offset, member.length) + "\n")
+        offset += member.length
       })
     } finally {
       tsvOut.close()
-      jsonOut.close()
+      binOut.close()
+      idxOut.close()
     }
   }
 
