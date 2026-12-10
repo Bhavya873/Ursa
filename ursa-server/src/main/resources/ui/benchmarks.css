@@ -9,7 +9,10 @@
 .bench .finding { margin-top: var(--s1); color: var(--text); max-width: 48rem; }
 .bench .missing { margin-top: var(--s1); }
 .bench .tablewrap { margin-top: var(--s3); overflow-x: auto; }
-.bench table.data { min-width: 28rem; }
+.bench table.data td.num { white-space: nowrap; }
+.bench table.data th[scope="row"] { overflow-wrap: anywhere; }
+.bench .tablewrap.wide table.data { min-width: 40rem; }
+.bench .tablewrap.wide th[scope="row"] { position: sticky; left: 0; width: 9rem; min-width: 9rem; max-width: 9rem; background: var(--bg); }
 .bench table.data th[scope="row"] { color: var(--text); font-size: inherit; }
 .bench .source { margin-top: var(--s2); max-width: 48rem; }
 

@@ -31,7 +31,7 @@ function table(caption, headers, rows) {
     return el("td", { class: "num", text: cell });
   })));
   const t = el("table", { class: "data" }, [el("caption", { class: "visually-hidden", text: caption }), el("thead", {}, [head]), el("tbody", {}, body)]);
-  return el("div", { class: "tablewrap", tabindex: "0", role: "region", "aria-label": caption }, [t]);
+  return el("div", { class: "tablewrap" + (headers.length > 3 ? " wide" : ""), tabindex: "0", role: "region", "aria-label": caption }, [t]);
 }
 
 // Horizontal bars; each row is { label, value, text }.
@@ -65,32 +65,42 @@ function source(input, files, caveats) {
 
 const get = (files, name) => (name in files ? files[name] : null);
 
+// The real file first, then the synthetic or fixture one. Returns { data, name, fallback, other } or null.
+function pick(files, real, fallback) {
+  const r = get(files, real);
+  const f = get(files, fallback);
+  if (r) return { data: r, name: real, fallback: false, other: f ? fallback : null };
+  if (f) return { data: f, name: fallback, fallback: true, other: null };
+  return null;
+}
+
 // ---- sections ----
 function latency(files) {
   const d = get(files, "query-latency.json");
   if (!d || !d.latencyMs) return null;
   const l = d.latencyMs;
-  const finding = "Half of the " + n0(d.queryCount) + " test queries finish within " + ms(l.p50) + " ms and 95% within " + ms(l.p95) + " ms.";
+  const finding = "Half of the " + n0(d.samples) + " timed searches finished within " + ms(l.p50) + " ms; 95% finished within " + ms(l.p95) + " ms.";
   const rows = [
-    ["Median (50% of queries)", ms(l.p50)],
+    ["Median (50% of searches)", ms(l.p50)],
     ["95th percentile", ms(l.p95)],
     ["99th percentile", ms(l.p99)],
-    ["Slowest query", ms(l.max)],
+    ["Slowest search", ms(l.max)],
     ["Mean", ms(l.mean)]
   ];
   return {
     finding,
-    body: table("Query time by percentile", ["Per-query median time", { text: "Time (ms)" }], rows),
-    source: source(inputLabel(d.label) + ", " + n0(d.numDocs) + " files, top " + d.k + ", " + (d.mode === "and" ? "all-words" : "any-word") + " mode, " + d.passes + " timed passes",
+    body: table("Search time across all timed searches", ["Statistic", { text: "Time (ms)" }], rows),
+    source: source(inputLabel(d.label) + ", " + n0(d.numDocs) + " files, top " + d.k + ", " + (d.mode === "and" ? "all-words" : "any-word") + " mode",
       ["query-latency.json"],
-      ["Measured inside the process on a warm JVM with one thread, so it leaves out HTTP and JSON.",
-        "Each query time is the median of its passes and includes building a snippet for every hit.",
+      ["The figures cover all " + n0(d.samples) + " timed searches (" + n0(d.queryCount) + " queries, " + d.passes + " passes each), not per-query medians.",
+        "Measured inside the process on a warm JVM with one thread, so it leaves out HTTP and JSON. Each search includes building a snippet for every hit.",
         d.zeroHitQueries ? n0(d.zeroHitQueries) + (d.zeroHitQueries === 1 ? " query returns" : " queries return") + " no hits and is counted." : ""])
   };
 }
 
 function compression(files) {
-  const d = get(files, "compression.json");
+  const pk = pick(files, "compression.json", "compression-synthetic.json");
+  const d = pk && pk.data;
   if (!d || !d.formats) return null;
   const f = d.formats;
   const order = [["rawLongs", "Raw, fixed-width values"], ["gapFixed", "Gap encoding, fixed width"], ["gapVariable", "Gap encoding, variable length"]].filter(([k]) => f[k]);
@@ -103,20 +113,19 @@ function compression(files) {
     value: f[k].bytes,
     text: mb(f[k].bytes) + " MB · " + n2(f[k].bytesPerPosting) + " B per posting"
   }));
-  // The pilot index and the toy corpus both write compression.json; say which one this file describes.
-  const build = get(files, "build.json");
-  const sameAsToy = build && build.runs && build.runs.length && build.runs[0].metrics.numTerms === d.numTerms;
-  const input = sameAsToy ? inputLabel(build.input) : inputLabel(d.input, "index at " + d.input);
+  const input = pk.fallback ? "synthetic toy corpus" : inputLabel(d.input);
+  const otherNote = pk.other ? pk.other + " is the synthetic toy corpus and is not shown." : "";
   return {
     finding,
     body: bars(rows),
-    source: source(input + ", " + n0(d.numTerms) + " terms, " + n0(d.numPostings) + " postings", ["compression.json"],
-      ["Size of all posting lists in each format. A gap is the difference between neighbouring document ids."])
+    source: source(input + ", " + n0(d.numTerms) + " terms, " + n0(d.numPostings) + " postings", [pk.name],
+      ["Size of all posting lists in each format. A gap is the difference between neighbouring document ids.", otherNote])
   };
 }
 
 function build(files) {
-  const d = get(files, "build.json");
+  const pk = pick(files, "build.json", "build-synthetic.json");
+  const d = pk && pk.data;
   if (!d || !d.runs || d.runs.length < 2) return null;
   const a3 = d.runs.find((r) => r.strategy === "a3");
   const st = d.runs.find((r) => r.strategy === "streaming");
@@ -131,8 +140,8 @@ function build(files) {
   return {
     finding,
     body: table("Index build, A3 against streaming", ["Strategy", "Build time (s)", "Whole run (s)", "Most postings held in memory at once", "Shuffle written (MB)", "Peak execution memory (MB)"], rows),
-    source: source(inputLabel(d.input) + ", " + n0(st.metrics.numDocs) + " files, " + n0(st.metrics.numTerms) + " terms, " + d.partitions + " partitions", ["build.json"],
-      ["Small corpus, so the build times are close.", pilotNote])
+    source: source((pk.fallback ? "synthetic toy corpus" : inputLabel(d.input)) + ", " + n0(st.metrics.numDocs) + " files, " + n0(st.metrics.numTerms) + " terms, " + d.partitions + " partitions", [pk.name],
+      [pk.fallback ? "Small corpus, so the build times are close." : "", pilotNote])
   };
 }
 
@@ -184,13 +193,12 @@ function parseCsv(text) {
 
 function importgraph(files) {
   const cluster = get(files, "cluster-importgraph-stats.json");
-  const local = get(files, "importgraph-stats.json");
-  const usedName = cluster ? "cluster-importgraph-stats.json" : "importgraph-stats.json";
-  const d = cluster || local;
-  if (!d) return null;
-  const otherNote = cluster && local && local.input !== cluster.input
-    ? "importgraph-stats.json is a different input (" + inputLabel(local.input) + ", " + n0(local.files) + " files) and is not shown."
-    : "";
+  const pk = cluster ? { data: cluster, name: "cluster-importgraph-stats.json", fallback: false } : pick(files, "importgraph-stats.json", "importgraph-stats-fixture.json");
+  if (!pk) return null;
+  const d = pk.data;
+  const usedName = pk.name;
+  const otherName = ["importgraph-stats.json", "importgraph-stats-fixture.json"].find((n) => n !== usedName && get(files, n));
+  const otherNote = otherName ? otherName + " is a different input (" + inputLabel(get(files, otherName).input) + ", " + n0(get(files, otherName).files) + " files) and is not shown." : "";
   const finding = n0(d.resolvedEdges) + " of " + n0(d.importStatements) + " import statements (" + pct(d.coverage) + ") point at a file in the corpus; "
     + n0(d.unresolvedExternal) + " point at external libraries.";
   const rows = [
@@ -218,7 +226,7 @@ function importgraph(files) {
   return {
     finding,
     body,
-    source: source(inputLabel(d.input) + ", " + n0(d.files) + " files", [usedName].concat(rankFile),
+    source: source((pk.fallback ? "test fixture" : inputLabel(d.input)) + ", " + n0(d.files) + " files", [usedName].concat(rankFile),
       ["Only " + n0(d.distinctRepoEdges) + " edges link different repos, so a repo-level rank would say little here; the file-level rank is the useful one.", otherNote])
   };
 }
@@ -336,7 +344,7 @@ function snippets(files) {
   ];
   return {
     finding,
-    body: table("Snippet text storage", ["Storage", "Size (MB)", "Read 1,000 random documents (ms)"], rows),
+    body: table("Snippet text storage", ["Storage", "Size (MB)", "Read 1,000 docs (ms)"], rows),
     source: source(inputLabel(d.input) + ", " + n0(d.docs) + " files", ["content-compression.json"],
       ["Median of " + r.runs + " runs on a copy of the index, one JVM, files in the operating system cache.",
         "The plain-text read is slow mostly because it reads each line one byte at a time, not because of decompression."])
