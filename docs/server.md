@@ -40,7 +40,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
   Every card is labelled with the file's `input` value (or "not recorded in file"). A file whose shape does not match its view falls back to the generic table. `scripts/dev-results-ui.sh [index-dir]` serves the UI on port 8097 for checking.
 - `GET /api/health` : `{status, numDocs, numTerms, numRepos, generation, subset}` (`numRepos` = distinct repos in `docs.tsv`).
 - `POST /api/demo/add` `{"name":"<identifier>"}` : demo only, see below. `GET /api/demo/status` : `{enabled, overlayDocs, max}`.
-- Static UI (flat file names only): `/` (`index.html`, `style.css`, ES modules `main.js`, `api.js`, `dom.js`, `session.js`, `results.js`, `search.js`, `demo.js`, `walkthrough.js`) is the plain search page; `/explorer.html` (`explorer.js`, `explorer.css`) holds the earlier tabbed Search / Pipeline Explorer / Results UI, and `/explorer.html#results` opens its Results tab.
+- Static UI (flat file names only): `/` (`index.html`), `/how.html` and `/benchmarks.html`, with `style.css`, `how.css`, `benchmarks.css` and the ES modules `main.js`, `api.js`, `dom.js`, `results.js`, `search.js`, `demo.js`, `how.js`, `benchmarks.js`. See `UI.md`.
 
 Errors are `{"error": "..."}` with no stack traces; details go to the log.
 
@@ -59,9 +59,6 @@ Tested on the pilot index (5,433 docs, 9 repos), AND mode, top 3 by final score.
 | Cache data | `loading cache` | guava `LoadingCache.java`, `ForwardingLoadingCache.java`, `EmptyCachesTest.java` (all under .../common/cache) |
 | Split text | `splitter` | guava `Splitter.java` (guava/src/...), `Splitter.java` (android/guava/src/...), `SplitterTest.java` |
 Rejected: `retry` (top hits `Striped64`, `LongAdder`), `backoff` (no matches), `cache loader` (top hits are cache tests).
-
-## Illustrated walkthrough
-The "How it works" dialog (one step at a time with Back, Next, Replay and Close; never opens by itself) is an illustration of the search and demo-update flows, filled with the person's real values from `/api/search` (query, mode, terms, `termStats`, total, `tookMs`, top-hit score) and `/api/demo/add` (name tokens, counts) plus the browser-measured time. It does not show real execution timing.
 
 ## Query latency
 `QueryBench` loads an index in-process and times a fixed query list (`eval/queries.txt`: 1 warm-up pass, then 5 timed passes, single thread) through the same `Searcher.search` path as `/api/search`, snippets included. It excludes HTTP and JSON writing.

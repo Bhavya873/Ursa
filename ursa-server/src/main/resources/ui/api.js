@@ -79,7 +79,7 @@ export function relatedApi(term, signal) {
   return request("/api/related?term=" + encodeURIComponent(term), { signal });
 }
 
-export function healthApi() {
+function healthApi() {
   return request("/api/health");
 }
 
