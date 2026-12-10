@@ -188,10 +188,11 @@ public final class PmiSupport {
         counters.findCounter(TaskCounter.REDUCE_OUTPUT_RECORDS).getValue());
   }
 
-  // writes the json for both jobs of a tool to a local file
-  public static void writeMetrics(String metricsPath, String tool, String job1Json, String job2Json)
+  // writes the json for both jobs of a tool to a local file; a label becomes the "input" field
+  public static void writeMetrics(String metricsPath, String label, String tool, String job1Json, String job2Json)
       throws IOException {
-    String json = "{\"tool\":\"" + tool + "\",\"job1\":" + job1Json + ",\"job2\":" + job2Json + "}\n";
+    String input = label == null ? "" : "\"input\":\"" + label.replace("\\", "\\\\").replace("\"", "\\\"") + "\",";
+    String json = "{" + input + "\"tool\":\"" + tool + "\",\"job1\":" + job1Json + ",\"job2\":" + job2Json + "}\n";
     Files.write(Paths.get(metricsPath), json.getBytes(StandardCharsets.UTF_8));
     LOG.info("Metrics written to " + metricsPath);
   }

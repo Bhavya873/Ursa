@@ -1,7 +1,7 @@
 SELECT coalesce(nullif(r.license, ''), 'UNKNOWN') AS license, count(*) AS n_files FROM files f LEFT JOIN repos r ON f.repo = r.repo GROUP BY coalesce(nullif(r.license, ''), 'UNKNOWN')
 
 == Parsed Logical Plan ==
-'Aggregate ['coalesce('nullif('r.license, ), UNKNOWN)], ['coalesce('nullif('r.license, ), UNKNOWN) AS license#444, 'count(1) AS n_files#445]
+'Aggregate ['coalesce('nullif('r.license, ), UNKNOWN)], ['coalesce('nullif('r.license, ), UNKNOWN) AS license#411, 'count(1) AS n_files#412]
 +- 'Join LeftOuter, ('f.repo = 'r.repo)
    :- 'SubqueryAlias f
    :  +- 'UnresolvedRelation [files], [], false
@@ -10,49 +10,49 @@ SELECT coalesce(nullif(r.license, ''), 'UNKNOWN') AS license, count(*) AS n_file
 
 == Analyzed Logical Plan ==
 license: string, n_files: bigint
-Aggregate [coalesce(nullif(license#391, ), UNKNOWN)], [coalesce(nullif(license#391, ), UNKNOWN) AS license#444, count(1) AS n_files#445L]
-+- Join LeftOuter, (repo#380 = repo#390)
+Aggregate [coalesce(nullif(license#358, ), UNKNOWN)], [coalesce(nullif(license#358, ), UNKNOWN) AS license#411, count(1) AS n_files#412L]
++- Join LeftOuter, (repo#347 = repo#357)
    :- SubqueryAlias f
    :  +- SubqueryAlias files
-   :     +- View (`files`, [repo#380,path#381,sha#382,lang#383,sizeBytes#384L])
-   :        +- Relation [repo#380,path#381,sha#382,lang#383,sizeBytes#384L] csv
+   :     +- View (`files`, [repo#347,path#348,sha#349,lang#350,sizeBytes#351L])
+   :        +- Relation [repo#347,path#348,sha#349,lang#350,sizeBytes#351L] csv
    +- SubqueryAlias r
       +- SubqueryAlias repos
-         +- View (`repos`, [repo#390,license#391,fileCount#392L,totalBytes#393L])
-            +- Relation [repo#390,license#391,fileCount#392L,totalBytes#393L] csv
+         +- View (`repos`, [repo#357,license#358,fileCount#359L,totalBytes#360L])
+            +- Relation [repo#357,license#358,fileCount#359L,totalBytes#360L] csv
 
 == Optimized Logical Plan ==
-Aggregate [_groupingexpression#449], [_groupingexpression#449 AS license#444, count(1) AS n_files#445L]
-+- Project [coalesce(if ((license#391 = )) null else license#391, UNKNOWN) AS _groupingexpression#449]
-   +- Join LeftOuter, (repo#380 = repo#390)
-      :- Project [repo#380]
-      :  +- Relation [repo#380,path#381,sha#382,lang#383,sizeBytes#384L] csv
-      +- Project [repo#390, license#391]
-         +- Filter isnotnull(repo#390)
-            +- Relation [repo#390,license#391,fileCount#392L,totalBytes#393L] csv
+Aggregate [_groupingexpression#416], [_groupingexpression#416 AS license#411, count(1) AS n_files#412L]
++- Project [coalesce(if ((license#358 = )) null else license#358, UNKNOWN) AS _groupingexpression#416]
+   +- Join LeftOuter, (repo#347 = repo#357)
+      :- Project [repo#347]
+      :  +- Relation [repo#347,path#348,sha#349,lang#350,sizeBytes#351L] csv
+      +- Project [repo#357, license#358]
+         +- Filter isnotnull(repo#357)
+            +- Relation [repo#357,license#358,fileCount#359L,totalBytes#360L] csv
 
 == Physical Plan ==
 AdaptiveSparkPlan isFinalPlan=true
 +- == Final Plan ==
-   *(3) HashAggregate(keys=[_groupingexpression#449], functions=[count(1)], output=[license#444, n_files#445L])
+   *(3) HashAggregate(keys=[_groupingexpression#416], functions=[count(1)], output=[license#411, n_files#412L])
    +- AQEShuffleRead coalesced
       +- ShuffleQueryStage 1
-         +- Exchange hashpartitioning(_groupingexpression#449, 8), ENSURE_REQUIREMENTS, [plan_id=2595]
-            +- *(2) HashAggregate(keys=[_groupingexpression#449], functions=[partial_count(1)], output=[_groupingexpression#449, count#451L])
-               +- *(2) Project [coalesce(if ((license#391 = )) null else license#391, UNKNOWN) AS _groupingexpression#449]
-                  +- *(2) BroadcastHashJoin [repo#380], [repo#390], LeftOuter, BuildRight, false
-                     :- FileScan csv [repo#380] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
+         +- Exchange hashpartitioning(_groupingexpression#416, 8), ENSURE_REQUIREMENTS, [plan_id=2569]
+            +- *(2) HashAggregate(keys=[_groupingexpression#416], functions=[partial_count(1)], output=[_groupingexpression#416, count#418L])
+               +- *(2) Project [coalesce(if ((license#358 = )) null else license#358, UNKNOWN) AS _groupingexpression#416]
+                  +- *(2) BroadcastHashJoin [repo#347], [repo#357], LeftOuter, BuildRight, false
+                     :- FileScan csv [repo#347] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
                      +- BroadcastQueryStage 0
-                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2552]
-                           +- *(1) Filter isnotnull(repo#390)
-                              +- FileScan csv [repo#390,license#391] Batched: false, DataFilters: [isnotnull(repo#390)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/repos...., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2526]
+                           +- *(1) Filter isnotnull(repo#357)
+                              +- FileScan csv [repo#357,license#358] Batched: false, DataFilters: [isnotnull(repo#357)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/repos...., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
 +- == Initial Plan ==
-   HashAggregate(keys=[_groupingexpression#449], functions=[count(1)], output=[license#444, n_files#445L])
-   +- Exchange hashpartitioning(_groupingexpression#449, 8), ENSURE_REQUIREMENTS, [plan_id=2534]
-      +- HashAggregate(keys=[_groupingexpression#449], functions=[partial_count(1)], output=[_groupingexpression#449, count#451L])
-         +- Project [coalesce(if ((license#391 = )) null else license#391, UNKNOWN) AS _groupingexpression#449]
-            +- BroadcastHashJoin [repo#380], [repo#390], LeftOuter, BuildRight, false
-               :- FileScan csv [repo#380] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
-               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2529]
-                  +- Filter isnotnull(repo#390)
-                     +- FileScan csv [repo#390,license#391] Batched: false, DataFilters: [isnotnull(repo#390)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/repos...., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+   HashAggregate(keys=[_groupingexpression#416], functions=[count(1)], output=[license#411, n_files#412L])
+   +- Exchange hashpartitioning(_groupingexpression#416, 8), ENSURE_REQUIREMENTS, [plan_id=2508]
+      +- HashAggregate(keys=[_groupingexpression#416], functions=[partial_count(1)], output=[_groupingexpression#416, count#418L])
+         +- Project [coalesce(if ((license#358 = )) null else license#358, UNKNOWN) AS _groupingexpression#416]
+            +- BroadcastHashJoin [repo#347], [repo#357], LeftOuter, BuildRight, false
+               :- FileScan csv [repo#347] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=2503]
+                  +- Filter isnotnull(repo#357)
+                     +- FileScan csv [repo#357,license#358] Batched: false, DataFilters: [isnotnull(repo#357)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/repos...., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>

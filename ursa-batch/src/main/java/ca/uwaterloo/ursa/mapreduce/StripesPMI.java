@@ -151,6 +151,9 @@ public class StripesPMI extends Configured implements Tool {
 
     @Option(name = "--metrics", aliases = {"-metrics"}, metaVar = "[path]", usage = "optional local file for timing and counters as json")
     String metrics;
+
+    @Option(name = "--label", aliases = {"-label"}, metaVar = "[text]", usage = "value of the \"input\" field in the metrics file (omitted when not given)")
+    String label;
   }
 
   @Override
@@ -220,7 +223,7 @@ public class StripesPMI extends Configured implements Tool {
     LOG.info("Job 2 finished in " + job2Seconds + " seconds");
 
     if (args.metrics != null) {
-      PmiSupport.writeMetrics(args.metrics, "stripes", PmiSupport.countersJson(job1, job1Seconds),
+      PmiSupport.writeMetrics(args.metrics, args.label, "stripes", PmiSupport.countersJson(job1, job1Seconds),
           PmiSupport.countersJson(job2, job2Seconds));
     }
     return 0;

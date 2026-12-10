@@ -4,7 +4,7 @@ SELECT f.repo, f.path, f.sizeBytes, coalesce(k.pagerank, 0.0) AS repo_rank FROM 
 'GlobalLimit 20
 +- 'LocalLimit 20
    +- 'Sort ['repo_rank DESC NULLS LAST, 'f.repo ASC NULLS FIRST, 'f.path ASC NULLS FIRST], true
-      +- 'Project ['f.repo, 'f.path, 'f.sizeBytes, 'coalesce('k.pagerank, 0.0) AS repo_rank#715]
+      +- 'Project ['f.repo, 'f.path, 'f.sizeBytes, 'coalesce('k.pagerank, 0.0) AS repo_rank#682]
          +- 'Filter ('f.sizeBytes > 10000)
             +- 'Join LeftOuter, ('f.repo = 'k.repo)
                :- 'SubqueryAlias f
@@ -16,49 +16,49 @@ SELECT f.repo, f.path, f.sizeBytes, coalesce(k.pagerank, 0.0) AS repo_rank FROM 
 repo: string, path: string, sizeBytes: bigint, repo_rank: double
 GlobalLimit 20
 +- LocalLimit 20
-   +- Sort [repo_rank#715 DESC NULLS LAST, repo#380 ASC NULLS FIRST, path#381 ASC NULLS FIRST], true
-      +- Project [repo#380, path#381, sizeBytes#384L, coalesce(pagerank#399, cast(0.0 as double)) AS repo_rank#715]
-         +- Filter (sizeBytes#384L > cast(10000 as bigint))
-            +- Join LeftOuter, (repo#380 = repo#398)
+   +- Sort [repo_rank#682 DESC NULLS LAST, repo#347 ASC NULLS FIRST, path#348 ASC NULLS FIRST], true
+      +- Project [repo#347, path#348, sizeBytes#351L, coalesce(pagerank#366, cast(0.0 as double)) AS repo_rank#682]
+         +- Filter (sizeBytes#351L > cast(10000 as bigint))
+            +- Join LeftOuter, (repo#347 = repo#365)
                :- SubqueryAlias f
                :  +- SubqueryAlias files
-               :     +- View (`files`, [repo#380,path#381,sha#382,lang#383,sizeBytes#384L])
-               :        +- Relation [repo#380,path#381,sha#382,lang#383,sizeBytes#384L] csv
+               :     +- View (`files`, [repo#347,path#348,sha#349,lang#350,sizeBytes#351L])
+               :        +- Relation [repo#347,path#348,sha#349,lang#350,sizeBytes#351L] csv
                +- SubqueryAlias k
                   +- SubqueryAlias ranks
-                     +- View (`ranks`, [repo#398,pagerank#399])
-                        +- Relation [repo#398,pagerank#399] csv
+                     +- View (`ranks`, [repo#365,pagerank#366])
+                        +- Relation [repo#365,pagerank#366] csv
 
 == Optimized Logical Plan ==
 GlobalLimit 20
 +- LocalLimit 20
-   +- Sort [repo_rank#715 DESC NULLS LAST, repo#380 ASC NULLS FIRST, path#381 ASC NULLS FIRST], true
-      +- Project [repo#380, path#381, sizeBytes#384L, coalesce(pagerank#399, 0.0) AS repo_rank#715]
-         +- Join LeftOuter, (repo#380 = repo#398)
-            :- Project [repo#380, path#381, sizeBytes#384L]
-            :  +- Filter (isnotnull(sizeBytes#384L) AND (sizeBytes#384L > 10000))
-            :     +- Relation [repo#380,path#381,sha#382,lang#383,sizeBytes#384L] csv
-            +- Filter isnotnull(repo#398)
-               +- Relation [repo#398,pagerank#399] csv
+   +- Sort [repo_rank#682 DESC NULLS LAST, repo#347 ASC NULLS FIRST, path#348 ASC NULLS FIRST], true
+      +- Project [repo#347, path#348, sizeBytes#351L, coalesce(pagerank#366, 0.0) AS repo_rank#682]
+         +- Join LeftOuter, (repo#347 = repo#365)
+            :- Project [repo#347, path#348, sizeBytes#351L]
+            :  +- Filter (isnotnull(sizeBytes#351L) AND (sizeBytes#351L > 10000))
+            :     +- Relation [repo#347,path#348,sha#349,lang#350,sizeBytes#351L] csv
+            +- Filter isnotnull(repo#365)
+               +- Relation [repo#365,pagerank#366] csv
 
 == Physical Plan ==
 AdaptiveSparkPlan isFinalPlan=true
 +- == Final Plan ==
-   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#715 DESC NULLS LAST,repo#380 ASC NULLS FIRST,path#381 ASC NULLS FIRST], output=[repo#380,path#381,sizeBytes#384L,repo_rank#715])
-   +- *(2) Project [repo#380, path#381, sizeBytes#384L, coalesce(pagerank#399, 0.0) AS repo_rank#715]
-      +- *(2) BroadcastHashJoin [repo#380], [repo#398], LeftOuter, BuildRight, false
-         :- *(2) Filter (isnotnull(sizeBytes#384L) AND (sizeBytes#384L > 10000))
-         :  +- FileScan csv [repo#380,path#381,sizeBytes#384L] Batched: false, DataFilters: [isnotnull(sizeBytes#384L), (sizeBytes#384L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
+   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#682 DESC NULLS LAST,repo#347 ASC NULLS FIRST,path#348 ASC NULLS FIRST], output=[repo#347,path#348,sizeBytes#351L,repo_rank#682])
+   +- *(2) Project [repo#347, path#348, sizeBytes#351L, coalesce(pagerank#366, 0.0) AS repo_rank#682]
+      +- *(2) BroadcastHashJoin [repo#347], [repo#365], LeftOuter, BuildRight, false
+         :- *(2) Filter (isnotnull(sizeBytes#351L) AND (sizeBytes#351L > 10000))
+         :  +- FileScan csv [repo#347,path#348,sizeBytes#351L] Batched: false, DataFilters: [isnotnull(sizeBytes#351L), (sizeBytes#351L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
          +- BroadcastQueryStage 0
-            +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3889]
-               +- *(1) Filter isnotnull(repo#398)
-                  +- FileScan csv [repo#398,pagerank#399] Batched: false, DataFilters: [isnotnull(repo#398)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+            +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3863]
+               +- *(1) Filter isnotnull(repo#365)
+                  +- FileScan csv [repo#365,pagerank#366] Batched: false, DataFilters: [isnotnull(repo#365)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
 +- == Initial Plan ==
-   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#715 DESC NULLS LAST,repo#380 ASC NULLS FIRST,path#381 ASC NULLS FIRST], output=[repo#380,path#381,sizeBytes#384L,repo_rank#715])
-   +- Project [repo#380, path#381, sizeBytes#384L, coalesce(pagerank#399, 0.0) AS repo_rank#715]
-      +- BroadcastHashJoin [repo#380], [repo#398], LeftOuter, BuildRight, false
-         :- Filter (isnotnull(sizeBytes#384L) AND (sizeBytes#384L > 10000))
-         :  +- FileScan csv [repo#380,path#381,sizeBytes#384L] Batched: false, DataFilters: [isnotnull(sizeBytes#384L), (sizeBytes#384L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
-         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3878]
-            +- Filter isnotnull(repo#398)
-               +- FileScan csv [repo#398,pagerank#399] Batched: false, DataFilters: [isnotnull(repo#398)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#682 DESC NULLS LAST,repo#347 ASC NULLS FIRST,path#348 ASC NULLS FIRST], output=[repo#347,path#348,sizeBytes#351L,repo_rank#682])
+   +- Project [repo#347, path#348, sizeBytes#351L, coalesce(pagerank#366, 0.0) AS repo_rank#682]
+      +- BroadcastHashJoin [repo#347], [repo#365], LeftOuter, BuildRight, false
+         :- Filter (isnotnull(sizeBytes#351L) AND (sizeBytes#351L > 10000))
+         :  +- FileScan csv [repo#347,path#348,sizeBytes#351L] Batched: false, DataFilters: [isnotnull(sizeBytes#351L), (sizeBytes#351L > 10000)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/text/corpus..., PartitionFilters: [], PushedFilters: [IsNotNull(sizeBytes), GreaterThan(sizeBytes,10000)], ReadSchema: struct<repo:string,path:string,sizeBytes:bigint>
+         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3852]
+            +- Filter isnotnull(repo#365)
+               +- FileScan csv [repo#365,pagerank#366] Batched: false, DataFilters: [isnotnull(repo#365)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
