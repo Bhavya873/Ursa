@@ -8,7 +8,7 @@ async function showCollectionInfo() {
     const h = await cachedHealth();
     if (!h) return;
     document.querySelector("#collection").textContent = "Keyword search over " + h.numDocs.toLocaleString("en-US")
-      + " Java and Scala files from " + h.numRepos + " open-source repositories" + (h.subset ? " (pilot index)." : ".");
+      + " Java and Scala files from " + h.numRepos + " open-source repositories" + (h.subset ? " (a subset, not all of GitHub)." : ".");
   } catch (err) {
     // the default sentence stays
   }
