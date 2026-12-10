@@ -16,7 +16,8 @@ const ms = (v) => (v < 10 ? n1(v) : n0(v));
 // Plain wording for the input label a result file carries.
 function inputLabel(raw, extra) {
   const text = String(raw || "");
-  if (/pilot/i.test(text)) return "pilot, 9 repos";
+  const repos = text.match(/^(pilot|corpus)-(\d+)-repos$/);
+  if (repos) return (repos[1] === "pilot" ? "pilot, " : "") + repos[2] + " repos";
   if (text === "synthetic-toy") return "synthetic toy corpus";
   if (text === "synthetic") return "synthetic text";
   if (text === "fixture") return "test fixture";
@@ -135,8 +136,8 @@ function build(files) {
   const rows = [["A3", a3], ["Streaming", st]].map(([label, r]) => [
     label, seconds(r.metrics.buildSeconds), seconds(r.wallSeconds), n0(r.metrics.maxHeldPostings), mb(r.metrics.shuffleWriteBytes), mb(r.metrics.peakExecutionMemoryBytes)
   ]);
-  const pilot = get(files, "build-metrics.json");
-  const pilotNote = pilot ? "The pilot index was built with the " + pilot.strategy + " strategy in " + seconds(pilot.buildSeconds) + " s from " + n0(pilot.numDocs) + " files (build-metrics.json); that file has no A3 run, so it is not in the table." : "";
+  const served = get(files, "build-metrics.json");
+  const pilotNote = served ? "The index served on this site was built with the " + served.strategy + " strategy in " + seconds(served.buildSeconds) + " s from " + n0(served.numDocs) + " files (build-metrics.json); that file has no A3 run, so it is not in the table." : "";
   return {
     finding,
     body: table("Index build, A3 against streaming", ["Strategy", "Build time (s)", "Whole run (s)", "Most postings held in memory at once", "Shuffle written (MB)", "Peak execution memory (MB)"], rows),
@@ -170,9 +171,9 @@ function mapreduce(files) {
   });
   const stripesOnly = [];
   const pmi = get(files, "cluster-pmi-metrics.json");
-  if (pmi) stripesOnly.push("pilot tokens on HDFS, job 2 " + seconds(pmi.job2.wall_seconds) + " s (cluster-pmi-metrics.json)");
-  const pilot = get(files, "mr-stripes-pilot.json");
-  if (pilot) stripesOnly.push("pilot index, job 2 " + seconds(pilot.job2.wall_seconds) + " s (mr-stripes-pilot.json)");
+  if (pmi) stripesOnly.push("earlier pilot tokens on HDFS, job 2 " + seconds(pmi.job2.wall_seconds) + " s (cluster-pmi-metrics.json)");
+  const real = get(files, "mr-stripes-corpus40.json");
+  if (real) stripesOnly.push(inputLabel(real.input) + ", job 2 " + seconds(real.job2.wall_seconds) + " s (mr-stripes-corpus40.json)");
   const other = stripesOnly.length ? "Stripes alone, on real code: " + stripesOnly.join("; ") + ". Those files have no pairs run, so they are not compared here." : "";
   return {
     finding,
@@ -192,12 +193,11 @@ function parseCsv(text) {
 }
 
 function importgraph(files) {
-  const cluster = get(files, "cluster-importgraph-stats.json");
-  const pk = cluster ? { data: cluster, name: "cluster-importgraph-stats.json", fallback: false } : pick(files, "importgraph-stats.json", "importgraph-stats-fixture.json");
+  const pk = pick(files, "importgraph-stats.json", "importgraph-stats-fixture.json");
   if (!pk) return null;
   const d = pk.data;
   const usedName = pk.name;
-  const otherName = ["importgraph-stats.json", "importgraph-stats-fixture.json"].find((n) => n !== usedName && get(files, n));
+  const otherName = ["cluster-importgraph-stats.json", "importgraph-stats-fixture.json"].find((n) => n !== usedName && get(files, n));
   const otherNote = otherName ? otherName + " is a different input (" + inputLabel(get(files, otherName).input) + ", " + n0(get(files, otherName).files) + " files) and is not shown." : "";
   const finding = n0(d.resolvedEdges) + " of " + n0(d.importStatements) + " import statements (" + pct(d.coverage) + ") point at a file in the corpus; "
     + n0(d.unresolvedExternal) + " point at external libraries.";
@@ -214,7 +214,7 @@ function importgraph(files) {
     ["Share of imports resolved", pct(d.coverage)]
   ];
   const body = el("div", {}, [table("Import graph counts", ["Measure", "Count"], rows)]);
-  const csvName = cluster ? "cluster-pagerank-top20.csv" : "pagerank-top20-fixture.csv";
+  const csvName = pk.fallback ? "pagerank-top20-fixture.csv" : "pagerank-top20.csv";
   const top = get(files, csvName) ? parseCsv(get(files, csvName).csv).slice(0, 5) : [];
   let rankFile = [];
   if (top.length) {

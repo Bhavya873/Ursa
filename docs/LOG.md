@@ -139,3 +139,14 @@ The steps after the batched corpus build had been run by throwaway scripts, and 
 Step wall times (s): build 15, report 3, buildindex 36, measure 111, compression 1, tokens 6, pmi 14, related 1, importgraph 8, pagerank 7, joins 10, bench 9.
 Compared with the committed results of step 1: corpus-stats (all fields), compression, importgraph-stats, MapReduce counters, build.json counts, joins row counts, `stats.json`, `docs.tsv`, `content.bin`/`content.idx`, `repo_rank.tsv`, `repos.tsv` and `related-terms.jsonl` are identical. Only timings, `generatedAt`, the `indexDir` path, the expression ids in `join-plans/*.txt` and the sequence-file sync markers in `postings/part-*` (same total size) differ. The rerun's results files replaced the committed ones; `data/corpus40/index` is now the rerun (the old one is `index-prev`), tarball regenerated.
 Latency (rerun): p50 17.5 ms, p95 51.9 ms, p99 108.1 ms (step 1 run: 20.3, 62.7, 120.9).
+
+## 2026-12-10: phase 8 step 1, UI check on the 40-repo index
+Ran the server on a scratch copy of `data/corpus40/index` (the index's own `results/` holds only 6 files; the copy has the repo `results/` added). Checked all three pages at 1280, 768 and 375 px, light and dark, plus keyboard.
+- Intro line said "(pilot index)" whenever `/api/health` reports `subset: true`; now "(a subset, not all of GitHub)".
+- `benchmarks.js` mapped every input label containing "pilot" to "pilot, 9 repos", so the 40-repo files were labelled right by luck and a `corpus-40-repos` input showed raw. The label is now built from the file's `input` (`pilot-9-repos` -> "pilot, 9 repos", `corpus-40-repos` -> "40 repos").
+- Import graph section preferred the 9-repo cluster file over the 40-repo `importgraph-stats.json`; now it shows the 40-repo file and notes the cluster file as a different input. PageRank top five is read from `pagerank-top20.csv`.
+- Build note called the served index "the pilot index"; it now says "the index served on this site".
+- Stripes-only note pointed at the missing `mr-stripes-pilot.json`; it now lists `mr-stripes-corpus40.json`.
+- Added the example query "IO effect" (Scala hits) next to the three Guava ones.
+- Not fixed: the 9-repo inputs of `scaling.json`, `content-compression.json` and `cluster-importgraph-stats.json` are real and stay labelled "pilot, 9 repos".
+- Screenshots in `docs/screenshots/` retaken with headless Chrome at 1280x800. `search-results.png` and `search-dark.png` were taken with a scratch override of `main.js` (not committed) that opens the first "Why this rank".

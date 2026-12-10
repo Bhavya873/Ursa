@@ -1,7 +1,7 @@
 // The search page: the URL holds the query and filters, the page shows what the URL says.
 // Keyword search (BM25) over Java and Scala code, not semantic search.
 //
-// Tested example queries on the pilot index, all-words mode:
+// Tested example queries on the 9-repo pilot index, all-words mode:
 //   "rate limiter"  -> guava RateLimiterTest.java, RateLimiter.java (guava/src), RateLimiter.java (android/guava/src)
 //   "loading cache" -> guava LoadingCache.java, ForwardingLoadingCache.java, EmptyCachesTest.java
 //   "splitter"      -> guava Splitter.java (guava/src), Splitter.java (android/guava/src), SplitterTest.java
