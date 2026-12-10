@@ -12,7 +12,7 @@ import scala.collection.mutable
 //this runs the same Tokenizer and PostingsCodec classes as the batch job
 object Explainer {
 
-  val maxTermsShown = 12
+  val maxTermsShown = 40
   val maxTermFrequenciesShown = 40
   val maxTokensShown = 400
 
