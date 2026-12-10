@@ -24,7 +24,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
 | `URSA_DEMO_OVERLAY` | true | in-memory demo overlay and `/api/demo/*` endpoints; when false they return 404 |
 
 ## Index layout read
-`postings/part-*` (SequenceFile Text -> BytesWritable, `PostingsCodec`), `docs.tsv`, `content.jsonl`, `stats.json`. Optional: `repo_rank.tsv`, `related-terms.jsonl`, `repos.tsv`, `results/*.json`. Postings are held compressed and decoded per lookup; file contents are read from `content.jsonl` by byte offset.
+`postings/part-*` (SequenceFile Text -> BytesWritable, `PostingsCodec`), `docs.tsv`, `content.bin` + `content.idx`, `stats.json`. Optional: `repo_rank.tsv`, `related-terms.jsonl`, `repos.tsv`, `results/*.json`. Postings are held compressed and decoded per lookup; file contents are read from `content.bin` by byte range and unzipped (one gzip member per document). An older dir with `content.jsonl` and no `content.bin` still works; convert it with `CompressContent --index <dir>`.
 
 ## API
 - `GET /api/search?q=&k=&mode=and|or&lang=` : query text may hold `lang:`, `repo:`, `path:` filters. Returns `{query, mode, terms, filters, total, tookMs, hits:[{docId, repo, path, lang, license, demo, score:{bm25, repoRank, final}, matchedTerms, snippet:[{line, text, matches:[[start,end]]}]}]}`. `termStats:[{term, df}]` gives, per query term, the document count used by BM25. `demo` is true only for overlay documents.

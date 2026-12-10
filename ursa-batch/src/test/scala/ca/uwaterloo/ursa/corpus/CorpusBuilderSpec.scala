@@ -41,6 +41,22 @@ class CorpusBuilderSpec extends AnyFunSuite {
     assert(CorpusBuilder.detectLicense("GNU GENERAL PUBLIC LICENSE Version 3") == "other")
   }
 
+  test("repo commit comes from git and is empty without a clone") {
+    val dir = Files.createTempDirectory("ursa-git").toFile
+    assert(CorpusBuilder.repoCommit(dir) == (("", "")))
+    def git(args: String*): Unit = {
+      val cmd = Seq("git", "-C", dir.getPath, "-c", "user.name=t", "-c", "user.email=t@example.com") ++ args
+      assert(new ProcessBuilder(cmd: _*).redirectErrorStream(true).start().waitFor() == 0)
+    }
+    git("init", "-q")
+    write(dir, "A.java", "class A {}\n")
+    git("add", "A.java")
+    git("commit", "-q", "-m", "first")
+    val (sha, date) = CorpusBuilder.repoCommit(dir)
+    assert(sha.matches("[0-9a-f]{40}"))
+    assert(date.matches("\\d{4}-\\d{2}-\\d{2}T.*"))
+  }
+
   test("sha256 is the known digest") {
     assert(CorpusBuilder.sha256("abc".getBytes) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
   }

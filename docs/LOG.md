@@ -71,3 +71,22 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - Ran `scripts/bench-queries.sh /Users/bhavyamodi/Developer/ursa/data/pilot-index results/query-latency.json pilot-9-repos` (JDK 17 arm64, `-Xmx1g`, 1 warm-up pass, 5 timed passes, `k=10`, AND mode): 255 samples, 51 queries, 1 zero-hit query (`backoff`, left in the list on purpose). Numbers are in `results/query-latency.json`.
 - Observed: per-query median is tens of ms to a few hundred ms for queries with many hits, because `Searcher` builds a snippet per hit and `IndexStore.content` opens `content.jsonl` and seeks for each one. Not changed here.
 - Measures `Searcher.search` only (parse, postings decode, BM25, rank, snippets); JSON serialisation and HTTP are not included.
+
+## 2026-12-10: phase 2 step 3, source-only clones, batched corpus, compressed snippet text
+### What ran
+- Tests: `scripts/mvn.sh -B -q test` for all modules (see commit); new specs `ContentCodecSpec`, `ContentStoreSpec` (server), `MergeCorpusSpec`, plus a git test in `CorpusBuilderSpec`. `BuildIndexSpec` now checks `content.bin`/`content.idx` instead of `content.jsonl`.
+- `scripts/clone.sh -j 2` on `scopt/scopt` and `apache/commons-text` into a temp dir (source-only), and a plain `git clone --depth 1` of the same two repos into another temp dir. `CorpusBuilder` on both gave the same 248 kept files and the same sorted (repo, path, sha, size) rows, the same bytes kept (2,293,845), the same licences (Apache-2.0, MIT), HEAD shas and commit dates. Disk: commons-text 3.1 MB vs 4.3 MB, scopt 0.4 MB vs 0.5 MB. `filesSeen` 252 vs 337 and `otherExtension` 2 vs 87 (non-source files are not checked out).
+- `scripts/build-corpus-batched.sh -b 1` on those two repos: two batches, clones deleted after each, rerun skipped both batches, merged corpus has the same 248 rows (same row hash as the plain clones), `crossBatchDuplicates` 0.
+- `CompressContent` on a copy of `data/pilot-index` (read only, original untouched): `results/content-compression.json`. 5,433 docs, `content.jsonl` 50,770,272 bytes, `content.bin` 11,381,977 + `content.idx` 95,611 bytes (ratio 4.42). Reading 1,000 random docs, median of 3 runs: 5,636,523 us from `content.jsonl`, 46,044 us from `content.bin`. Every doc matched both ways.
+- `scripts/package-demo-index.sh` on a jsonl-only copy converted it and shipped `content.bin` and `content.idx` only (tarball 14.5 MB).
+### Noticed
+- The old jsonl read is slow mostly because `RandomAccessFile.readLine` reads one byte at a time; the speedup is not only from compression.
+- Per-document gzip is 11.4 MB where gzip of the whole file was 7.0 MB: the price of random access.
+- The full repo list was not cloned; the corpus-wide effect on disk is not measured.
+
+## 2026-12-10: phase 2 step 3, review fixes
+- Corpus stats from source-only clones are not comparable with earlier results: `filesSeen` and `filesDropped.otherExtension` no longer count non-source files (the pilot's 7,711 files seen came from full clones). Kept files, bytes kept and licences are identical on the two repos checked.
+- `build-corpus-batched.sh`: a batch is skipped only when `stats.json` exists and `repos.list` equals the batch's list, otherwise it is rebuilt; `-k` logs failed repos to `<work>/failed.txt` and goes on. `repos.list` is written after `stats.json`, so a crash between the two just rebuilds the batch. `stats.json` is written to a temp file and renamed.
+- `clone.sh` adds the target of a root licence symlink to the sparse set (`scripts/test-clone-symlink.sh`, local `file://` repo; the same script fails with that step removed).
+- `IndexStore.content` returns None on a truncated or corrupt `content.bin`; the hit stays without a snippet.
+- `ExportTokens` drops comment lines holding `@author` before tokenizing (Guava's "charles", "fry" under `cache`). The PMI job was not rerun.

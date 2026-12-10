@@ -6,6 +6,9 @@
 #   RELATED_TERMS related-terms.jsonl             (default: related-terms.jsonl)
 #   REPO_RANK     repo_rank.tsv                   (default: repo_rank.tsv)
 #   REPOS         repos.tsv                       (default: repos.tsv)
+# snippet text ships as content.bin + content.idx (one gzip member per document). An INDEX_DIR that only has the
+# older content.jsonl is converted in the staging copy with CompressContent and content.jsonl is left out of the tarball:
+#   URSA_JAR      ursa-server jar used for the conversion (default: ursa-server/target/ursa-server-1.0.jar)
 # INDEX_DIR is the directory the batch job wrote (copy it out of HDFS first, e.g. hdfs dfs -get).
 set -euo pipefail
 
@@ -19,12 +22,27 @@ results_dir=${RESULTS_DIR:-results}
 related_terms=${RELATED_TERMS:-related-terms.jsonl}
 repo_rank=${REPO_RANK:-repo_rank.tsv}
 repos=${REPOS:-repos.tsv}
+jar=${URSA_JAR:-ursa-server/target/ursa-server-1.0.jar}
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 # the server reads everything from URSA_INDEX_DIR, so the tarball root is that directory
 cp -R "$index_dir"/. "$stage"/
+# an old index dir has content.jsonl only: make content.bin and content.idx from it, then drop the jsonl
+if [ ! -f "$stage/content.bin" ] && [ -f "$stage/content.jsonl" ]; then
+  if [ ! -f "$jar" ]; then
+    echo "need $jar to convert content.jsonl (run: scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests)" >&2
+    exit 1
+  fi
+  java -cp "$jar" ca.uwaterloo.ursa.server.CompressContent --index "$stage"
+fi
+# the snippet text must ship as a non-empty content.bin and content.idx
+if [ ! -s "$stage/content.bin" ] || [ ! -s "$stage/content.idx" ]; then
+  echo "content.bin and content.idx must both exist and be non-empty in $index_dir (or provide a content.jsonl to convert)" >&2
+  exit 1
+fi
+rm -f "$stage/content.jsonl" "$stage/.content.jsonl.crc" "$stage/.content.bin.crc" "$stage/.content.idx.crc"
 if ls "$results_dir"/*.json >/dev/null 2>&1; then
   mkdir -p "$stage/results"
   cp "$results_dir"/*.json "$stage/results/"

@@ -1,0 +1,18 @@
+{
+  "input": "pilot-9-repos",
+  "docs": 5433,
+  "contentJsonlBytes": 50770272,
+  "contentBinBytes": 11381977,
+  "contentIdxBytes": 95611,
+  "contentBinPlusIdxBytes": 11477588,
+  "ratio": 4.4234,
+  "read1000RandomDocs": {
+    "sampleSeed": 42,
+    "runs": 3,
+    "contentJsonlMicros": [5592856, 5763377, 5636523],
+    "contentJsonlMedianMicros": 5636523,
+    "contentBinMicros": [46044, 43736, 49981],
+    "contentBinMedianMicros": 46044
+  },
+  "notes": "ratio is contentJsonlBytes / (contentBinBytes + contentIdxBytes). Measured on a copy of the pilot index with ca.uwaterloo.ursa.server.CompressContent, one JVM, 200 warm-up reads first, files in the OS page cache. Every doc read from content.bin equals the doc read from content.jsonl. The jsonl path reads a line with RandomAccessFile.readLine, which reads one byte at a time, so most of its time is that, not decompression. Gzipping the whole content.jsonl as one stream gave 7.0 MB in an earlier check but allows no random access."
+}

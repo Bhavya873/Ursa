@@ -6,15 +6,20 @@ Written by `ca.uwaterloo.ursa.index.BuildIndex`, read by `IndexReader`, `LocalSe
 
 `<in>/corpus.parquet` with columns `repo, path, sha, lang, sizeBytes, content` (Java and Scala files).
 
+Corpus stats (`filesSeen`, `filesDropped.otherExtension`) from runs on source-only clones (`scripts/clone.sh` since phase 2 step 3) no longer count non-source files, because those files are not checked out. They are not comparable with stats from full clones, such as the 9-repo pilot (7,711 files seen). Kept files, bytes kept and licences are the same either way.
+
 ## Output directory
 
 | Path | Content |
 |---|---|
 | `postings/` | Hadoop SequenceFile(s), `part-*`. Key `Text` term, value `BytesWritable` postings. One record per term over the whole directory. |
 | `docs.tsv` | one line per document in docId order: `docId<TAB>repo<TAB>path<TAB>lang<TAB>tokenLen` |
-| `content.jsonl` | one line per document in docId order: `{"docId":N,"content":"..."}` |
+| `content.bin` | the text of each document as its own gzip member (UTF-8), members concatenated in docId order |
+| `content.idx` | TSV, one line per document: `docId<TAB>offset<TAB>length`, the byte range of its member in `content.bin` |
 | `stats.json` | `{"numDocs":..,"totalTokens":..,"avgDocLen":..,"numTerms":..,"generation":1}` |
 | `build-metrics.json` | strategy, build seconds, memory proxies (not part of the server contract) |
+
+Older index dirs hold `content.jsonl` (one line per document: `{"docId":N,"content":"..."}`) instead. The server still reads it when `content.bin` is absent, and `ca.uwaterloo.ursa.server.CompressContent --index <dir>` writes `content.bin` and `content.idx` from it without deleting it. Each document is a separate gzip member so the server can read and unzip one document by byte range; one gzip over the whole file would be smaller but has no random access.
 
 ## Document ids
 

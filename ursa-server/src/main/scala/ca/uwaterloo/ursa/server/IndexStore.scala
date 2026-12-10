@@ -7,6 +7,7 @@ import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 import java.util.logging.Logger
 
+import ca.uwaterloo.ursa.common.ContentCodec
 import ca.uwaterloo.ursa.common.PostingsCodec
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
@@ -27,6 +28,7 @@ case class RelatedTerm(term: String, pmi: Double)
 //the whole index held in memory
 //postings stay compressed and are decoded when a term is looked up
 //file contents stay on disk and are read by offset when a snippet is needed
+//content.bin holds one gzip member per document, content.jsonl is the older uncompressed layout
 class IndexStore(val dir: File,
                  val stats: IndexStats,
                  val postings: Map[String, Array[Byte]],
@@ -34,7 +36,8 @@ class IndexStore(val dir: File,
                  val repoRank: Map[String, Double],
                  val related: Map[String, Seq[RelatedTerm]],
                  val licenses: Map[String, String],
-                 contentOffsets: Map[Long, Long]) {
+                 contentOffsets: Map[Long, (Long, Int)],
+                 compressed: Boolean) {
 
   def numTerms: Int = postings.size
 
@@ -61,28 +64,52 @@ class IndexStore(val dir: File,
 
   def relatedTo(term: String): Seq[RelatedTerm] = related.getOrElse(term, Seq.empty)
 
-  //reads the file text of one document from content.jsonl
+  //reads the file text of one document from content.bin, or from content.jsonl in an old index dir
   def content(docId: Long): Option[String] = {
-    contentOffsets.get(docId).flatMap(offset => {
-      val file = new File(dir, "content.jsonl")
-      val reader = new RandomAccessFile(file, "r")
+    contentOffsets.get(docId).flatMap { case (offset, length) =>
       try {
-        reader.seek(offset)
-        val line = reader.readLine()
-        if (line == null) {
+        if (compressed) readCompressed(offset, length) else readJsonLine(offset)
+      } catch {
+        //a truncated or corrupt file (EOFException, ZipException) loses the snippet, not the hit
+        case e: java.io.IOException =>
+          IndexStore.log.warning("cannot read content of doc " + docId + ": " + e)
           None
-        } else {
-          //readLine maps bytes to chars one to one, so decode the bytes again as utf-8
-          val text = new String(line.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8)
-          Json.parse(text) match {
-            case m: Map[_, _] => m.asInstanceOf[Map[String, Any]].get("content").map(_.toString)
-            case _ => None
-          }
-        }
-      } finally {
-        reader.close()
       }
-    })
+    }
+  }
+
+  //reads the byte range of one gzip member and unzips it
+  private def readCompressed(offset: Long, length: Int): Option[String] = {
+    val reader = new RandomAccessFile(new File(dir, ContentCodec.binName), "r")
+    try {
+      val bytes = new Array[Byte](length)
+      reader.seek(offset)
+      reader.readFully(bytes)
+      Some(ContentCodec.decompress(bytes))
+    } finally {
+      reader.close()
+    }
+  }
+
+  //reads one line of content.jsonl
+  private def readJsonLine(offset: Long): Option[String] = {
+    val reader = new RandomAccessFile(new File(dir, "content.jsonl"), "r")
+    try {
+      reader.seek(offset)
+      val line = reader.readLine()
+      if (line == null) {
+        None
+      } else {
+        //readLine maps bytes to chars one to one, so decode the bytes again as utf-8
+        val text = new String(line.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8)
+        Json.parse(text) match {
+          case m: Map[_, _] => m.asInstanceOf[Map[String, Any]].get("content").map(_.toString)
+          case _ => None
+        }
+      }
+    } finally {
+      reader.close()
+    }
   }
 }
 
@@ -100,10 +127,12 @@ object IndexStore {
     val repoRank = readPairs(new File(dir, "repo_rank.tsv")).map { case (k, v) => (k, parseDouble(v)) }
     val licenses = readPairs(new File(dir, "repos.tsv"))
     val related = readRelated(new File(dir, "related-terms.jsonl"))
-    val offsets = readContentOffsets(new File(dir, "content.jsonl"))
+    //content.bin wins when it exists, otherwise fall back to content.jsonl
+    val compressed = new File(dir, ContentCodec.binName).isFile
+    val offsets = if (compressed) readContentIndex(new File(dir, ContentCodec.idxName)) else readContentOffsets(new File(dir, "content.jsonl"))
     log.info("loaded index " + dir + ": " + postings.size + " terms, " + docs.size + " docs, " +
       repoRank.size + " ranked repos, " + related.size + " related-term entries")
-    new IndexStore(dir, stats, postings, docs, repoRank, related, licenses, offsets)
+    new IndexStore(dir, stats, postings, docs, repoRank, related, licenses, offsets, compressed)
   }
 
   private def parseDouble(text: String): Double = {
@@ -208,9 +237,17 @@ object IndexStore {
     map.toMap
   }
 
-  //finds the byte offset of each line of content.jsonl and the docId it holds
-  private def readContentOffsets(file: File): Map[Long, Long] = {
-    val map = new mutable.HashMap[Long, Long]()
+  //docId to (offset, length) of its gzip member, from content.idx
+  private def readContentIndex(file: File): Map[Long, (Long, Int)] = {
+    if (!file.isFile) {
+      log.warning("content.bin has no content.idx next to it, snippets are off")
+    }
+    readLines(file).flatMap(line => ContentCodec.parseIndexLine(line)).toMap
+  }
+
+  //finds the byte offset of each line of content.jsonl and the docId it holds, the length is not needed
+  private def readContentOffsets(file: File): Map[Long, (Long, Int)] = {
+    val map = new mutable.HashMap[Long, (Long, Int)]()
     if (file.isFile) {
       val in = new BufferedInputStream(new FileInputStream(file), 1 << 16)
       try {
@@ -239,10 +276,10 @@ object IndexStore {
 
   private val docIdPrefix = """\{\s*"docId"\s*:\s*(\d+)""".r
 
-  private def addOffset(map: mutable.HashMap[Long, Long], head: ArrayBuffer[Byte], lineStart: Long): Unit = {
+  private def addOffset(map: mutable.HashMap[Long, (Long, Int)], head: ArrayBuffer[Byte], lineStart: Long): Unit = {
     if (head.nonEmpty) {
       val prefix = new String(head.toArray, StandardCharsets.UTF_8)
-      docIdPrefix.findPrefixMatchOf(prefix).foreach(m => map(m.group(1).toLong) = lineStart)
+      docIdPrefix.findPrefixMatchOf(prefix).foreach(m => map(m.group(1).toLong) = (lineStart, 0))
     }
   }
 }
