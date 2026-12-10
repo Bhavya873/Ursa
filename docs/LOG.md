@@ -65,3 +65,9 @@ Input: the 9-repo pilot `corpus.parquet`/`repos.parquet`, copied from `~/Develop
 - qemu segfaults at container start: namenode and datanode1 each exited with code 139/1 (`envtoconf.py` / `touch` segfault) on first `cluster-up.sh`; `docker restart` fixed them. datanode1 then spun at 200-290% CPU for minutes and needed another restart.
 - Mid scaling run, the namenode went to a 200% CPU spin and `hdfs dfs -cat` hung; after `docker restart` it still did not answer for 20+ minutes. The remaining scaling runs (the 3rd run of 2w-p4, partitions 8 and 16) were not completed. In-partition aggregation on/off is not exposed by BuildIndex, so not measured.
 - Colima clock is UTC; container timestamps differ from host time by 5 hours.
+
+## 2026-12-10: phase 6 step 7, in-process query latency benchmark
+- Added `QueryBench` (`ursa-server`), `eval/queries.txt` (51 queries) and `scripts/bench-queries.sh`. `ursa-server/pom.xml` now depends on Scallop (already managed in the parent pom) for the `Conf`.
+- Ran `scripts/bench-queries.sh /Users/bhavyamodi/Developer/ursa/data/pilot-index results/query-latency.json pilot-9-repos` (JDK 17 arm64, `-Xmx1g`, 1 warm-up pass, 5 timed passes, `k=10`, AND mode): 255 samples, 51 queries, 1 zero-hit query (`backoff`, left in the list on purpose). Numbers are in `results/query-latency.json`.
+- Observed: per-query median is tens of ms to a few hundred ms for queries with many hits, because `Searcher` builds a snippet per hit and `IndexStore.content` opens `content.jsonl` and seeks for each one. Not changed here.
+- Measures `Searcher.search` only (parse, postings decode, BM25, rank, snippets); JSON serialisation and HTTP are not included.
