@@ -118,3 +118,12 @@ The first run (corpus 06854bd) detected `qos-ch/slf4j` as licence `other` and le
 - `scripts/start-server.sh` used the x86 system `java` ("Bad CPU type"): fixed above.
 - `package-demo-index.sh` copies the whole worktree `results/` into the tarball, including synthetic and fixture files; left alone.
 - `pagerank-top20.csv` has no label field (csv).
+
+## Phase 9 step 5: local docker test of the demo image
+- Started colima (`colima start --cpu 4 --memory 8 --disk 40`), served a copy of `ursa-demo-index.tar.gz` with `python3 -m http.server 8999`, built with `INDEX_URL=http://host.lima.internal:8999/...`. Image 667 MB, build context 548 kB. Details and commands in `docs/deploy.md`.
+- Ran the image with `-e URSA_RATE_PER_MIN=100000`: all endpoints answered, healthcheck healthy, 51 queries x 3 passes: server tookMs p50 21.4 ms, p95 61.0 ms; memory 335 MiB idle, 386 MiB after; no OutOfMemoryError.
+### Problems
+- With the default `URSA_RATE_PER_MIN=30` the query run got HTTP 429 after 30 requests (expected; limited per client IP).
+- Behind Railway's proxy the rate limit would apply to the proxy address unless `URSA_TRUST_PROXY=true`; added to `docs/deploy.md`, untested on Railway.
+- An empty `INDEX_URL` image crash-looped (`missing stats.json`), contradicting the Dockerfile comment and README. Fixed: the build now fails with a message when `INDEX_URL` is empty; README line updated.
+- The local docker CLI has no buildx (legacy builder), so `--progress` is not available.

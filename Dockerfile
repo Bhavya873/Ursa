@@ -14,7 +14,7 @@ RUN mvn -B -q -pl ursa-server -am package -DskipTests
 # ---- runtime stage
 FROM eclipse-temurin:17-jre
 
-# url of the demo index tarball (a GitHub Release asset); empty means start with no index
+# url of the demo index tarball (a GitHub Release asset); required, the build fails when it is empty
 ARG INDEX_URL=""
 
 RUN useradd --system --uid 10001 --create-home --home-dir /app ursa \
@@ -31,7 +31,8 @@ RUN if [ -n "$INDEX_URL" ]; then \
       && tar -xzf /tmp/index.tar.gz -C /app/index \
       && rm /tmp/index.tar.gz; \
     else \
-      echo "INDEX_URL is empty: no demo index downloaded, the server will start with an empty index"; \
+      echo "INDEX_URL is empty: set it to the demo index tarball URL (the server cannot start without an index)" >&2; \
+      exit 1; \
     fi \
  && chown -R ursa:ursa /app/index
 

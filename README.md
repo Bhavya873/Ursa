@@ -79,7 +79,7 @@ This repo is ready for Railway's web UI. One container, no database.
 1. Build the demo index and attach it to a GitHub Release (see "Demo index"). The release must be public so the Docker build can download it without credentials.
 2. Push the repo to GitHub.
 3. In Railway, choose **New Project**, then **Deploy from GitHub**, and pick this repo. Railway reads `railway.toml` and builds the `Dockerfile` (Maven build of `ursa-server`, then a slim JRE 17 runtime image).
-4. Under the service **Variables**, add `INDEX_URL` set to the release asset URL, for example `https://github.com/<owner>/ursa/releases/download/demo-index-v1/ursa-demo-index.tar.gz`. It is declared as a Docker `ARG`, so Railway passes it as a build variable and the index is downloaded at build time. Redeploy after changing it. If it is empty the server starts with an empty index.
+4. Under the service **Variables**, add `INDEX_URL` set to the release asset URL, for example `https://github.com/<owner>/ursa/releases/download/demo-index-v1/ursa-demo-index.tar.gz`. It is declared as a Docker `ARG`, so Railway passes it as a build variable and the index is downloaded at build time. Redeploy after changing it. If it is empty the image build fails with a message, because the server cannot start without an index.
 5. Generate a public domain under **Settings, Networking**. Railway's `PORT` is used automatically, and the healthcheck is `GET /api/health`.
 
 Optional: set `JAVA_OPTS` (default `-Xmx384m`). Check the memory limit of your Railway plan at deploy time and keep the heap below it.
