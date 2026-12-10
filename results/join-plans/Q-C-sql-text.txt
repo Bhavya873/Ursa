@@ -1,7 +1,7 @@
 SELECT coalesce(nullif(f.lang, ''), 'unknown') AS lang, coalesce(nullif(r.license, ''), 'UNKNOWN') AS license, count(*) AS n_files, sum(f.sizeBytes) AS total_bytes FROM files f LEFT JOIN repos r ON f.repo = r.repo GROUP BY coalesce(nullif(f.lang, ''), 'unknown'), coalesce(nullif(r.license, ''), 'UNKNOWN')
 
 == Parsed Logical Plan ==
-'Aggregate ['coalesce('nullif('f.lang, ), unknown), 'coalesce('nullif('r.license, ), UNKNOWN)], ['coalesce('nullif('f.lang, ), unknown) AS lang#633, 'coalesce('nullif('r.license, ), UNKNOWN) AS license#634, 'count(1) AS n_files#635, 'sum('f.sizeBytes) AS total_bytes#636]
+'Aggregate ['coalesce('nullif('f.lang, ), unknown), 'coalesce('nullif('r.license, ), UNKNOWN)], ['coalesce('nullif('f.lang, ), unknown) AS lang#641, 'coalesce('nullif('r.license, ), UNKNOWN) AS license#642, 'count(1) AS n_files#643, 'sum('f.sizeBytes) AS total_bytes#644]
 +- 'Join LeftOuter, ('f.repo = 'r.repo)
    :- 'SubqueryAlias f
    :  +- 'UnresolvedRelation [files], [], false
@@ -10,49 +10,49 @@ SELECT coalesce(nullif(f.lang, ''), 'unknown') AS lang, coalesce(nullif(r.licens
 
 == Analyzed Logical Plan ==
 lang: string, license: string, n_files: bigint, total_bytes: bigint
-Aggregate [coalesce(nullif(lang#375, ), unknown), coalesce(nullif(license#383, ), UNKNOWN)], [coalesce(nullif(lang#375, ), unknown) AS lang#633, coalesce(nullif(license#383, ), UNKNOWN) AS license#634, count(1) AS n_files#635L, sum(sizeBytes#376L) AS total_bytes#636L]
-+- Join LeftOuter, (repo#372 = repo#382)
+Aggregate [coalesce(nullif(lang#383, ), unknown), coalesce(nullif(license#391, ), UNKNOWN)], [coalesce(nullif(lang#383, ), unknown) AS lang#641, coalesce(nullif(license#391, ), UNKNOWN) AS license#642, count(1) AS n_files#643L, sum(sizeBytes#384L) AS total_bytes#644L]
++- Join LeftOuter, (repo#380 = repo#390)
    :- SubqueryAlias f
    :  +- SubqueryAlias files
-   :     +- View (`files`, [repo#372,path#373,sha#374,lang#375,sizeBytes#376L])
-   :        +- Relation [repo#372,path#373,sha#374,lang#375,sizeBytes#376L] csv
+   :     +- View (`files`, [repo#380,path#381,sha#382,lang#383,sizeBytes#384L])
+   :        +- Relation [repo#380,path#381,sha#382,lang#383,sizeBytes#384L] csv
    +- SubqueryAlias r
       +- SubqueryAlias repos
-         +- View (`repos`, [repo#382,license#383,fileCount#384L,totalBytes#385L])
-            +- Relation [repo#382,license#383,fileCount#384L,totalBytes#385L] csv
+         +- View (`repos`, [repo#390,license#391,fileCount#392L,totalBytes#393L])
+            +- Relation [repo#390,license#391,fileCount#392L,totalBytes#393L] csv
 
 == Optimized Logical Plan ==
-Aggregate [_groupingexpression#643, _groupingexpression#644], [_groupingexpression#643 AS lang#633, _groupingexpression#644 AS license#634, count(1) AS n_files#635L, sum(sizeBytes#376L) AS total_bytes#636L]
-+- Project [sizeBytes#376L, coalesce(if ((lang#375 = )) null else lang#375, unknown) AS _groupingexpression#643, coalesce(if ((license#383 = )) null else license#383, UNKNOWN) AS _groupingexpression#644]
-   +- Join LeftOuter, (repo#372 = repo#382)
-      :- Project [repo#372, lang#375, sizeBytes#376L]
-      :  +- Relation [repo#372,path#373,sha#374,lang#375,sizeBytes#376L] csv
-      +- Project [repo#382, license#383]
-         +- Filter isnotnull(repo#382)
-            +- Relation [repo#382,license#383,fileCount#384L,totalBytes#385L] csv
+Aggregate [_groupingexpression#651, _groupingexpression#652], [_groupingexpression#651 AS lang#641, _groupingexpression#652 AS license#642, count(1) AS n_files#643L, sum(sizeBytes#384L) AS total_bytes#644L]
++- Project [sizeBytes#384L, coalesce(if ((lang#383 = )) null else lang#383, unknown) AS _groupingexpression#651, coalesce(if ((license#391 = )) null else license#391, UNKNOWN) AS _groupingexpression#652]
+   +- Join LeftOuter, (repo#380 = repo#390)
+      :- Project [repo#380, lang#383, sizeBytes#384L]
+      :  +- Relation [repo#380,path#381,sha#382,lang#383,sizeBytes#384L] csv
+      +- Project [repo#390, license#391]
+         +- Filter isnotnull(repo#390)
+            +- Relation [repo#390,license#391,fileCount#392L,totalBytes#393L] csv
 
 == Physical Plan ==
 AdaptiveSparkPlan isFinalPlan=true
 +- == Final Plan ==
-   *(3) HashAggregate(keys=[_groupingexpression#643, _groupingexpression#644], functions=[count(1), sum(sizeBytes#376L)], output=[lang#633, license#634, n_files#635L, total_bytes#636L])
+   *(3) HashAggregate(keys=[_groupingexpression#651, _groupingexpression#652], functions=[count(1), sum(sizeBytes#384L)], output=[lang#641, license#642, n_files#643L, total_bytes#644L])
    +- AQEShuffleRead coalesced
       +- ShuffleQueryStage 1
-         +- Exchange hashpartitioning(_groupingexpression#643, _groupingexpression#644, 8), ENSURE_REQUIREMENTS, [plan_id=3556]
-            +- *(2) HashAggregate(keys=[_groupingexpression#643, _groupingexpression#644], functions=[partial_count(1), partial_sum(sizeBytes#376L)], output=[_groupingexpression#643, _groupingexpression#644, count#647L, sum#648L])
-               +- *(2) Project [sizeBytes#376L, coalesce(if ((lang#375 = )) null else lang#375, unknown) AS _groupingexpression#643, coalesce(if ((license#383 = )) null else license#383, UNKNOWN) AS _groupingexpression#644]
-                  +- *(2) BroadcastHashJoin [repo#372], [repo#382], LeftOuter, BuildRight, false
-                     :- FileScan csv [repo#372,lang#375,sizeBytes#376L] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/text/corpus.tsv], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
+         +- Exchange hashpartitioning(_groupingexpression#651, _groupingexpression#652, 8), ENSURE_REQUIREMENTS, [plan_id=3567]
+            +- *(2) HashAggregate(keys=[_groupingexpression#651, _groupingexpression#652], functions=[partial_count(1), partial_sum(sizeBytes#384L)], output=[_groupingexpression#651, _groupingexpression#652, count#655L, sum#656L])
+               +- *(2) Project [sizeBytes#384L, coalesce(if ((lang#383 = )) null else lang#383, unknown) AS _groupingexpression#651, coalesce(if ((license#391 = )) null else license#391, UNKNOWN) AS _groupingexpression#652]
+                  +- *(2) BroadcastHashJoin [repo#380], [repo#390], LeftOuter, BuildRight, false
+                     :- FileScan csv [repo#380,lang#383,sizeBytes#384L] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
                      +- BroadcastQueryStage 0
-                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3513]
-                           +- *(1) Filter isnotnull(repo#382)
-                              +- FileScan csv [repo#382,license#383] Batched: false, DataFilters: [isnotnull(repo#382)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/text/repos.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3524]
+                           +- *(1) Filter isnotnull(repo#390)
+                              +- FileScan csv [repo#390,license#391] Batched: false, DataFilters: [isnotnull(repo#390)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
 +- == Initial Plan ==
-   HashAggregate(keys=[_groupingexpression#643, _groupingexpression#644], functions=[count(1), sum(sizeBytes#376L)], output=[lang#633, license#634, n_files#635L, total_bytes#636L])
-   +- Exchange hashpartitioning(_groupingexpression#643, _groupingexpression#644, 8), ENSURE_REQUIREMENTS, [plan_id=3495]
-      +- HashAggregate(keys=[_groupingexpression#643, _groupingexpression#644], functions=[partial_count(1), partial_sum(sizeBytes#376L)], output=[_groupingexpression#643, _groupingexpression#644, count#647L, sum#648L])
-         +- Project [sizeBytes#376L, coalesce(if ((lang#375 = )) null else lang#375, unknown) AS _groupingexpression#643, coalesce(if ((license#383 = )) null else license#383, UNKNOWN) AS _groupingexpression#644]
-            +- BroadcastHashJoin [repo#372], [repo#382], LeftOuter, BuildRight, false
-               :- FileScan csv [repo#372,lang#375,sizeBytes#376L] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/text/corpus.tsv], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
-               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3490]
-                  +- Filter isnotnull(repo#382)
-                     +- FileScan csv [repo#382,license#383] Batched: false, DataFilters: [isnotnull(repo#382)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/text/repos.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+   HashAggregate(keys=[_groupingexpression#651, _groupingexpression#652], functions=[count(1), sum(sizeBytes#384L)], output=[lang#641, license#642, n_files#643L, total_bytes#644L])
+   +- Exchange hashpartitioning(_groupingexpression#651, _groupingexpression#652, 8), ENSURE_REQUIREMENTS, [plan_id=3506]
+      +- HashAggregate(keys=[_groupingexpression#651, _groupingexpression#652], functions=[partial_count(1), partial_sum(sizeBytes#384L)], output=[_groupingexpression#651, _groupingexpression#652, count#655L, sum#656L])
+         +- Project [sizeBytes#384L, coalesce(if ((lang#383 = )) null else lang#383, unknown) AS _groupingexpression#651, coalesce(if ((license#391 = )) null else license#391, UNKNOWN) AS _groupingexpression#652]
+            +- BroadcastHashJoin [repo#380], [repo#390], LeftOuter, BuildRight, false
+               :- FileScan csv [repo#380,lang#383,sizeBytes#384L] Batched: false, DataFilters: [], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
+               +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3501]
+                  +- Filter isnotnull(repo#390)
+                     +- FileScan csv [repo#390,license#391] Batched: false, DataFilters: [isnotnull(repo#390)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>

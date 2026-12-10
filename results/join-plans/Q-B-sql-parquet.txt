@@ -4,10 +4,10 @@ SELECT s.repo, s.bytes, s.n_files, coalesce(k.pagerank, 0.0) AS repo_rank FROM (
 'GlobalLimit 20
 +- 'LocalLimit 20
    +- 'Sort ['repo_rank DESC NULLS LAST, 's.repo ASC NULLS FIRST], true
-      +- 'Project ['s.repo, 's.bytes, 's.n_files, 'coalesce('k.pagerank, 0.0) AS repo_rank#208]
+      +- 'Project ['s.repo, 's.bytes, 's.n_files, 'coalesce('k.pagerank, 0.0) AS repo_rank#216]
          +- 'Join LeftOuter, ('s.repo = 'k.repo)
             :- 'SubqueryAlias s
-            :  +- 'Aggregate ['repo], ['repo, 'sum('sizeBytes) AS bytes#206, 'count(1) AS n_files#207]
+            :  +- 'Aggregate ['repo], ['repo, 'sum('sizeBytes) AS bytes#214, 'count(1) AS n_files#215]
             :     +- 'UnresolvedRelation [files], [], false
             +- 'SubqueryAlias k
                +- 'UnresolvedRelation [ranks], [], false
@@ -16,57 +16,57 @@ SELECT s.repo, s.bytes, s.n_files, coalesce(k.pagerank, 0.0) AS repo_rank FROM (
 repo: string, bytes: bigint, n_files: bigint, repo_rank: double
 GlobalLimit 20
 +- LocalLimit 20
-   +- Sort [repo_rank#208 DESC NULLS LAST, repo#29 ASC NULLS FIRST], true
-      +- Project [repo#29, bytes#206L, n_files#207L, coalesce(pagerank#61, cast(0.0 as double)) AS repo_rank#208]
-         +- Join LeftOuter, (repo#29 = repo#60)
+   +- Sort [repo_rank#216 DESC NULLS LAST, repo#33 ASC NULLS FIRST], true
+      +- Project [repo#33, bytes#214L, n_files#215L, coalesce(pagerank#69, cast(0.0 as double)) AS repo_rank#216]
+         +- Join LeftOuter, (repo#33 = repo#68)
             :- SubqueryAlias s
-            :  +- Aggregate [repo#29], [repo#29, sum(sizeBytes#33L) AS bytes#206L, count(1) AS n_files#207L]
+            :  +- Aggregate [repo#33], [repo#33, sum(sizeBytes#37L) AS bytes#214L, count(1) AS n_files#215L]
             :     +- SubqueryAlias files
-            :        +- View (`files`, [repo#29,path#30,sha#31,lang#32,sizeBytes#33L])
-            :           +- Project [repo#29, path#30, sha#31, lang#32, sizeBytes#33L]
-            :              +- Relation [repo#29,path#30,sha#31,lang#32,sizeBytes#33L,content#34] parquet
+            :        +- View (`files`, [repo#33,path#34,sha#35,lang#36,sizeBytes#37L])
+            :           +- Project [repo#33, path#34, sha#35, lang#36, sizeBytes#37L]
+            :              +- Relation [repo#33,path#34,sha#35,lang#36,sizeBytes#37L,content#38] parquet
             +- SubqueryAlias k
                +- SubqueryAlias ranks
-                  +- View (`ranks`, [repo#60,pagerank#61])
-                     +- Relation [repo#60,pagerank#61] csv
+                  +- View (`ranks`, [repo#68,pagerank#69])
+                     +- Relation [repo#68,pagerank#69] csv
 
 == Optimized Logical Plan ==
 GlobalLimit 20
 +- LocalLimit 20
-   +- Sort [repo_rank#208 DESC NULLS LAST, repo#29 ASC NULLS FIRST], true
-      +- Project [repo#29, bytes#206L, n_files#207L, coalesce(pagerank#61, 0.0) AS repo_rank#208]
-         +- Join LeftOuter, (repo#29 = repo#60)
-            :- Aggregate [repo#29], [repo#29, sum(sizeBytes#33L) AS bytes#206L, count(1) AS n_files#207L]
-            :  +- Project [repo#29, sizeBytes#33L]
-            :     +- Relation [repo#29,path#30,sha#31,lang#32,sizeBytes#33L,content#34] parquet
-            +- Filter isnotnull(repo#60)
-               +- Relation [repo#60,pagerank#61] csv
+   +- Sort [repo_rank#216 DESC NULLS LAST, repo#33 ASC NULLS FIRST], true
+      +- Project [repo#33, bytes#214L, n_files#215L, coalesce(pagerank#69, 0.0) AS repo_rank#216]
+         +- Join LeftOuter, (repo#33 = repo#68)
+            :- Aggregate [repo#33], [repo#33, sum(sizeBytes#37L) AS bytes#214L, count(1) AS n_files#215L]
+            :  +- Project [repo#33, sizeBytes#37L]
+            :     +- Relation [repo#33,path#34,sha#35,lang#36,sizeBytes#37L,content#38] parquet
+            +- Filter isnotnull(repo#68)
+               +- Relation [repo#68,pagerank#69] csv
 
 == Physical Plan ==
 AdaptiveSparkPlan isFinalPlan=true
 +- == Final Plan ==
-   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#208 DESC NULLS LAST,repo#29 ASC NULLS FIRST], output=[repo#29,bytes#206L,n_files#207L,repo_rank#208])
-   +- *(3) Project [repo#29, bytes#206L, n_files#207L, coalesce(pagerank#61, 0.0) AS repo_rank#208]
-      +- *(3) BroadcastHashJoin [repo#29], [repo#60], LeftOuter, BuildRight, false
-         :- *(3) HashAggregate(keys=[repo#29], functions=[sum(sizeBytes#33L), count(1)], output=[repo#29, bytes#206L, n_files#207L])
+   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#216 DESC NULLS LAST,repo#33 ASC NULLS FIRST], output=[repo#33,bytes#214L,n_files#215L,repo_rank#216])
+   +- *(3) Project [repo#33, bytes#214L, n_files#215L, coalesce(pagerank#69, 0.0) AS repo_rank#216]
+      +- *(3) BroadcastHashJoin [repo#33], [repo#68], LeftOuter, BuildRight, false
+         :- *(3) HashAggregate(keys=[repo#33], functions=[sum(sizeBytes#37L), count(1)], output=[repo#33, bytes#214L, n_files#215L])
          :  +- AQEShuffleRead coalesced
          :     +- ShuffleQueryStage 0
-         :        +- Exchange hashpartitioning(repo#29, 8), ENSURE_REQUIREMENTS, [plan_id=1138]
-         :           +- *(1) HashAggregate(keys=[repo#29], functions=[partial_sum(sizeBytes#33L), partial_count(1)], output=[repo#29, sum#217L, count#218L])
+         :        +- Exchange hashpartitioning(repo#33, 8), ENSURE_REQUIREMENTS, [plan_id=1138]
+         :           +- *(1) HashAggregate(keys=[repo#33], functions=[partial_sum(sizeBytes#37L), partial_count(1)], output=[repo#33, sum#225L, count#226L])
          :              +- *(1) ColumnarToRow
-         :                 +- FileScan parquet [repo#29,sizeBytes#33L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/corpus.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
+         :                 +- FileScan parquet [repo#33,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
          +- BroadcastQueryStage 1
             +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=1155]
-               +- *(2) Filter isnotnull(repo#60)
-                  +- FileScan csv [repo#60,pagerank#61] Batched: false, DataFilters: [isnotnull(repo#60)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+               +- *(2) Filter isnotnull(repo#68)
+                  +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
 +- == Initial Plan ==
-   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#208 DESC NULLS LAST,repo#29 ASC NULLS FIRST], output=[repo#29,bytes#206L,n_files#207L,repo_rank#208])
-   +- Project [repo#29, bytes#206L, n_files#207L, coalesce(pagerank#61, 0.0) AS repo_rank#208]
-      +- BroadcastHashJoin [repo#29], [repo#60], LeftOuter, BuildRight, false
-         :- HashAggregate(keys=[repo#29], functions=[sum(sizeBytes#33L), count(1)], output=[repo#29, bytes#206L, n_files#207L])
-         :  +- Exchange hashpartitioning(repo#29, 8), ENSURE_REQUIREMENTS, [plan_id=1119]
-         :     +- HashAggregate(keys=[repo#29], functions=[partial_sum(sizeBytes#33L), partial_count(1)], output=[repo#29, sum#217L, count#218L])
-         :        +- FileScan parquet [repo#29,sizeBytes#33L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/corpus.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
+   TakeOrderedAndProject(limit=20, orderBy=[repo_rank#216 DESC NULLS LAST,repo#33 ASC NULLS FIRST], output=[repo#33,bytes#214L,n_files#215L,repo_rank#216])
+   +- Project [repo#33, bytes#214L, n_files#215L, coalesce(pagerank#69, 0.0) AS repo_rank#216]
+      +- BroadcastHashJoin [repo#33], [repo#68], LeftOuter, BuildRight, false
+         :- HashAggregate(keys=[repo#33], functions=[sum(sizeBytes#37L), count(1)], output=[repo#33, bytes#214L, n_files#215L])
+         :  +- Exchange hashpartitioning(repo#33, 8), ENSURE_REQUIREMENTS, [plan_id=1119]
+         :     +- HashAggregate(keys=[repo#33], functions=[partial_sum(sizeBytes#37L), partial_count(1)], output=[repo#33, sum#225L, count#226L])
+         :        +- FileScan parquet [repo#33,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,sizeBytes:bigint>
          +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=1122]
-            +- Filter isnotnull(repo#60)
-               +- FileScan csv [repo#60,pagerank#61] Batched: false, DataFilters: [isnotnull(repo#60)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/repo_rank.tsv], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>
+            +- Filter isnotnull(repo#68)
+               +- FileScan csv [repo#68,pagerank#69] Batched: false, DataFilters: [isnotnull(repo#68)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,pagerank:double>

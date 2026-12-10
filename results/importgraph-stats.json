@@ -1,0 +1,13 @@
+{
+  "input": "corpus-40-repos",
+  "files": 20728,
+  "importStatements": 185114,
+  "resolvedEdges": 85736,
+  "unresolvedWildcard": 8510,
+  "unresolvedExternal": 90732,
+  "unresolvedAmbiguous": 0,
+  "selfImports": 136,
+  "distinctFileEdges": 77007,
+  "distinctRepoEdges": 114,
+  "coverage": 0.4634929559190823
+}

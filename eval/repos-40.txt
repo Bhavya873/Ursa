@@ -1,0 +1,43 @@
+# 40 repos for the corpus run, one owner/name per line, cloned anonymously over https by scripts/clone.sh
+# java
+google/guava
+google/guice
+google/gson
+google/truth
+google/jimfs
+google/auto
+square/javapoet
+apache/commons-lang
+apache/commons-io
+apache/commons-collections
+apache/commons-codec
+apache/commons-text
+apache/commons-compress
+apache/commons-csv
+apache/commons-cli
+apache/commons-pool
+apache/httpcomponents-core
+apache/httpcomponents-client
+FasterXML/jackson-core
+FasterXML/jackson-databind
+qos-ch/slf4j
+ben-manes/caffeine
+mockito/mockito
+assertj/assertj
+hamcrest/JavaHamcrest
+brettwooldridge/HikariCP
+# scala
+scopt/scopt
+typelevel/cats
+typelevel/cats-effect
+typelevel/fs2
+typelevel/doobie
+typelevel/scalacheck
+circe/circe
+http4s/http4s
+scala/scala-parser-combinators
+scala/scala-xml
+milessabin/shapeless
+lightbend/scala-logging
+com-lihaoyi/fastparse
+com-lihaoyi/upickle

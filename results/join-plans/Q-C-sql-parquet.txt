@@ -1,7 +1,7 @@
 SELECT coalesce(nullif(f.lang, ''), 'unknown') AS lang, coalesce(nullif(r.license, ''), 'UNKNOWN') AS license, count(*) AS n_files, sum(f.sizeBytes) AS total_bytes FROM files f LEFT JOIN repos r ON f.repo = r.repo GROUP BY coalesce(nullif(f.lang, ''), 'unknown'), coalesce(nullif(r.license, ''), 'UNKNOWN')
 
 == Parsed Logical Plan ==
-'Aggregate ['coalesce('nullif('f.lang, ), unknown), 'coalesce('nullif('r.license, ), UNKNOWN)], ['coalesce('nullif('f.lang, ), unknown) AS lang#300, 'coalesce('nullif('r.license, ), UNKNOWN) AS license#301, 'count(1) AS n_files#302, 'sum('f.sizeBytes) AS total_bytes#303]
+'Aggregate ['coalesce('nullif('f.lang, ), unknown), 'coalesce('nullif('r.license, ), UNKNOWN)], ['coalesce('nullif('f.lang, ), unknown) AS lang#308, 'coalesce('nullif('r.license, ), UNKNOWN) AS license#309, 'count(1) AS n_files#310, 'sum('f.sizeBytes) AS total_bytes#311]
 +- 'Join LeftOuter, ('f.repo = 'r.repo)
    :- 'SubqueryAlias f
    :  +- 'UnresolvedRelation [files], [], false
@@ -10,53 +10,53 @@ SELECT coalesce(nullif(f.lang, ''), 'unknown') AS lang, coalesce(nullif(r.licens
 
 == Analyzed Logical Plan ==
 lang: string, license: string, n_files: bigint, total_bytes: bigint
-Aggregate [coalesce(nullif(lang#32, ), unknown), coalesce(nullif(license#48, ), UNKNOWN)], [coalesce(nullif(lang#32, ), unknown) AS lang#300, coalesce(nullif(license#48, ), UNKNOWN) AS license#301, count(1) AS n_files#302L, sum(sizeBytes#33L) AS total_bytes#303L]
-+- Join LeftOuter, (repo#29 = repo#47)
+Aggregate [coalesce(nullif(lang#36, ), unknown), coalesce(nullif(license#52, ), UNKNOWN)], [coalesce(nullif(lang#36, ), unknown) AS lang#308, coalesce(nullif(license#52, ), UNKNOWN) AS license#309, count(1) AS n_files#310L, sum(sizeBytes#37L) AS total_bytes#311L]
++- Join LeftOuter, (repo#33 = repo#51)
    :- SubqueryAlias f
    :  +- SubqueryAlias files
-   :     +- View (`files`, [repo#29,path#30,sha#31,lang#32,sizeBytes#33L])
-   :        +- Project [repo#29, path#30, sha#31, lang#32, sizeBytes#33L]
-   :           +- Relation [repo#29,path#30,sha#31,lang#32,sizeBytes#33L,content#34] parquet
+   :     +- View (`files`, [repo#33,path#34,sha#35,lang#36,sizeBytes#37L])
+   :        +- Project [repo#33, path#34, sha#35, lang#36, sizeBytes#37L]
+   :           +- Relation [repo#33,path#34,sha#35,lang#36,sizeBytes#37L,content#38] parquet
    +- SubqueryAlias r
       +- SubqueryAlias repos
-         +- View (`repos`, [repo#47,license#48,fileCount#49L,totalBytes#50L])
-            +- Project [repo#47, license#48, fileCount#49L, totalBytes#50L]
-               +- Relation [repo#47,license#48,fileCount#49L,totalBytes#50L] parquet
+         +- View (`repos`, [repo#51,license#52,fileCount#53L,totalBytes#54L])
+            +- Project [repo#51, license#52, fileCount#53L, totalBytes#54L]
+               +- Relation [repo#51,license#52,fileCount#53L,totalBytes#54L,headSha#55,lastCommit#56] parquet
 
 == Optimized Logical Plan ==
-Aggregate [_groupingexpression#310, _groupingexpression#311], [_groupingexpression#310 AS lang#300, _groupingexpression#311 AS license#301, count(1) AS n_files#302L, sum(sizeBytes#33L) AS total_bytes#303L]
-+- Project [sizeBytes#33L, coalesce(if ((lang#32 = )) null else lang#32, unknown) AS _groupingexpression#310, coalesce(if ((license#48 = )) null else license#48, UNKNOWN) AS _groupingexpression#311]
-   +- Join LeftOuter, (repo#29 = repo#47)
-      :- Project [repo#29, lang#32, sizeBytes#33L]
-      :  +- Relation [repo#29,path#30,sha#31,lang#32,sizeBytes#33L,content#34] parquet
-      +- Project [repo#47, license#48]
-         +- Filter isnotnull(repo#47)
-            +- Relation [repo#47,license#48,fileCount#49L,totalBytes#50L] parquet
+Aggregate [_groupingexpression#318, _groupingexpression#319], [_groupingexpression#318 AS lang#308, _groupingexpression#319 AS license#309, count(1) AS n_files#310L, sum(sizeBytes#37L) AS total_bytes#311L]
++- Project [sizeBytes#37L, coalesce(if ((lang#36 = )) null else lang#36, unknown) AS _groupingexpression#318, coalesce(if ((license#52 = )) null else license#52, UNKNOWN) AS _groupingexpression#319]
+   +- Join LeftOuter, (repo#33 = repo#51)
+      :- Project [repo#33, lang#36, sizeBytes#37L]
+      :  +- Relation [repo#33,path#34,sha#35,lang#36,sizeBytes#37L,content#38] parquet
+      +- Project [repo#51, license#52]
+         +- Filter isnotnull(repo#51)
+            +- Relation [repo#51,license#52,fileCount#53L,totalBytes#54L,headSha#55,lastCommit#56] parquet
 
 == Physical Plan ==
 AdaptiveSparkPlan isFinalPlan=true
 +- == Final Plan ==
-   *(3) HashAggregate(keys=[_groupingexpression#310, _groupingexpression#311], functions=[count(1), sum(sizeBytes#33L)], output=[lang#300, license#301, n_files#302L, total_bytes#303L])
+   *(3) HashAggregate(keys=[_groupingexpression#318, _groupingexpression#319], functions=[count(1), sum(sizeBytes#37L)], output=[lang#308, license#309, n_files#310L, total_bytes#311L])
    +- AQEShuffleRead coalesced
       +- ShuffleQueryStage 1
-         +- Exchange hashpartitioning(_groupingexpression#310, _groupingexpression#311, 8), ENSURE_REQUIREMENTS, [plan_id=1730]
-            +- *(2) HashAggregate(keys=[_groupingexpression#310, _groupingexpression#311], functions=[partial_count(1), partial_sum(sizeBytes#33L)], output=[_groupingexpression#310, _groupingexpression#311, count#314L, sum#315L])
-               +- *(2) Project [sizeBytes#33L, coalesce(if ((lang#32 = )) null else lang#32, unknown) AS _groupingexpression#310, coalesce(if ((license#48 = )) null else license#48, UNKNOWN) AS _groupingexpression#311]
-                  +- *(2) BroadcastHashJoin [repo#29], [repo#47], LeftOuter, BuildRight, false
+         +- Exchange hashpartitioning(_groupingexpression#318, _groupingexpression#319, 8), ENSURE_REQUIREMENTS, [plan_id=1730]
+            +- *(2) HashAggregate(keys=[_groupingexpression#318, _groupingexpression#319], functions=[partial_count(1), partial_sum(sizeBytes#37L)], output=[_groupingexpression#318, _groupingexpression#319, count#322L, sum#323L])
+               +- *(2) Project [sizeBytes#37L, coalesce(if ((lang#36 = )) null else lang#36, unknown) AS _groupingexpression#318, coalesce(if ((license#52 = )) null else license#52, UNKNOWN) AS _groupingexpression#319]
+                  +- *(2) BroadcastHashJoin [repo#33], [repo#51], LeftOuter, BuildRight, false
                      :- *(2) ColumnarToRow
-                     :  +- FileScan parquet [repo#29,lang#32,sizeBytes#33L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/corpus.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
+                     :  +- FileScan parquet [repo#33,lang#36,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
                      +- BroadcastQueryStage 0
                         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=1680]
-                           +- *(1) Filter isnotnull(repo#47)
+                           +- *(1) Filter isnotnull(repo#51)
                               +- *(1) ColumnarToRow
-                                 +- FileScan parquet [repo#47,license#48] Batched: true, DataFilters: [isnotnull(repo#47)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/repos.parquet], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+                                 +- FileScan parquet [repo#51,license#52] Batched: true, DataFilters: [isnotnull(repo#51)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
 +- == Initial Plan ==
-   HashAggregate(keys=[_groupingexpression#310, _groupingexpression#311], functions=[count(1), sum(sizeBytes#33L)], output=[lang#300, license#301, n_files#302L, total_bytes#303L])
-   +- Exchange hashpartitioning(_groupingexpression#310, _groupingexpression#311, 8), ENSURE_REQUIREMENTS, [plan_id=1658]
-      +- HashAggregate(keys=[_groupingexpression#310, _groupingexpression#311], functions=[partial_count(1), partial_sum(sizeBytes#33L)], output=[_groupingexpression#310, _groupingexpression#311, count#314L, sum#315L])
-         +- Project [sizeBytes#33L, coalesce(if ((lang#32 = )) null else lang#32, unknown) AS _groupingexpression#310, coalesce(if ((license#48 = )) null else license#48, UNKNOWN) AS _groupingexpression#311]
-            +- BroadcastHashJoin [repo#29], [repo#47], LeftOuter, BuildRight, false
-               :- FileScan parquet [repo#29,lang#32,sizeBytes#33L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/corpus.parquet], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
+   HashAggregate(keys=[_groupingexpression#318, _groupingexpression#319], functions=[count(1), sum(sizeBytes#37L)], output=[lang#308, license#309, n_files#310L, total_bytes#311L])
+   +- Exchange hashpartitioning(_groupingexpression#318, _groupingexpression#319, 8), ENSURE_REQUIREMENTS, [plan_id=1658]
+      +- HashAggregate(keys=[_groupingexpression#318, _groupingexpression#319], functions=[partial_count(1), partial_sum(sizeBytes#37L)], output=[_groupingexpression#318, _groupingexpression#319, count#322L, sum#323L])
+         +- Project [sizeBytes#37L, coalesce(if ((lang#36 = )) null else lang#36, unknown) AS _groupingexpression#318, coalesce(if ((license#52 = )) null else license#52, UNKNOWN) AS _groupingexpression#319]
+            +- BroadcastHashJoin [repo#33], [repo#51], LeftOuter, BuildRight, false
+               :- FileScan parquet [repo#33,lang#36,sizeBytes#37L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [], ReadSchema: struct<repo:string,lang:string,sizeBytes:bigint>
                +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=1653]
-                  +- Filter isnotnull(repo#47)
-                     +- FileScan parquet [repo#47,license#48] Batched: true, DataFilters: [isnotnull(repo#47)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/pilot/repos.parquet], PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>
+                  +- Filter isnotnull(repo#51)
+                     +- FileScan parquet [repo#51,license#52] Batched: true, DataFilters: [isnotnull(repo#51)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus-permissive/..., PartitionFilters: [], PushedFilters: [IsNotNull(repo)], ReadSchema: struct<repo:string,license:string>

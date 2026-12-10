@@ -1,0 +1,363 @@
+{
+ "input": "corpus-40-repos",
+ "repoList": "eval/repos-40.txt",
+ "reposCloned": 40,
+ "reposFailed": 0,
+ "merged": {
+  "batches": 4,
+  "filesSeen": 22482,
+  "filesKept": 21012,
+  "bytesSeen": 159379021,
+  "bytesKept": 148421610,
+  "crossBatchDuplicates": 0,
+  "filesDropped": {
+   "binary": 2,
+   "duplicate": 1391,
+   "excludedDir": 21,
+   "generated": 2,
+   "minified": 5,
+   "otherExtension": 49
+  }
+ },
+ "permissiveOnly": {
+  "repos": 39,
+  "filesKept": 20728,
+  "bytesKept": 147300102,
+  "excludedForLicense": [
+   {
+    "repo": "qos-ch/slf4j",
+    "license": "other",
+    "fileCount": 284,
+    "totalBytes": 1121508
+   }
+  ]
+ },
+ "licenseCounts": {
+  "Apache-2.0": 31,
+  "MIT": 6,
+  "BSD": 2,
+  "other": 1
+ },
+ "repos": [
+  {
+   "repo": "FasterXML/jackson-core",
+   "license": "Apache-2.0",
+   "fileCount": 478,
+   "totalBytes": 5379043,
+   "headSha": "63005e3d129ff8b4d82993e61aa99e69d6486374",
+   "lastCommit": "2026-12-09T21:40:36-08:00"
+  },
+  {
+   "repo": "FasterXML/jackson-databind",
+   "license": "Apache-2.0",
+   "fileCount": 1460,
+   "totalBytes": 12522565,
+   "headSha": "b531b62f84f03ca0e80e22b9d0cb19b74bfc5ad1",
+   "lastCommit": "2026-12-09T20:43:34-08:00"
+  },
+  {
+   "repo": "apache/commons-cli",
+   "license": "Apache-2.0",
+   "fileCount": 87,
+   "totalBytes": 825336,
+   "headSha": "620582c3e8a5d8545651f283cdbde49bd75176d8",
+   "lastCommit": "2026-12-08T16:43:07-05:00"
+  },
+  {
+   "repo": "apache/commons-codec",
+   "license": "Apache-2.0",
+   "fileCount": 188,
+   "totalBytes": 2505636,
+   "headSha": "7198d700eb9770b82fc5f339e79a82d00199e9d3",
+   "lastCommit": "2026-12-08T16:48:35-05:00"
+  },
+  {
+   "repo": "apache/commons-collections",
+   "license": "Apache-2.0",
+   "fileCount": 681,
+   "totalBytes": 5255421,
+   "headSha": "634fbbb798ca6937f6288ada71428ede5b1a11dc",
+   "lastCommit": "2026-12-08T16:44:08-05:00"
+  },
+  {
+   "repo": "apache/commons-compress",
+   "license": "Apache-2.0",
+   "fileCount": 745,
+   "totalBytes": 6423833,
+   "headSha": "f9e609de123745d4192088d31ef4971d011ae7ce",
+   "lastCommit": "2026-12-08T16:52:11-05:00"
+  },
+  {
+   "repo": "apache/commons-csv",
+   "license": "Apache-2.0",
+   "fileCount": 62,
+   "totalBytes": 835167,
+   "headSha": "a8e8154e2a6deeeac20d9d2ca0938f6eda53d5c2",
+   "lastCommit": "2026-12-08T16:51:27-05:00"
+  },
+  {
+   "repo": "apache/commons-io",
+   "license": "Apache-2.0",
+   "fileCount": 568,
+   "totalBytes": 5277210,
+   "headSha": "6fffc0f82397219f7902ff7b126bd42c8ac793e2",
+   "lastCommit": "2026-12-09T12:01:53Z"
+  },
+  {
+   "repo": "apache/commons-lang",
+   "license": "Apache-2.0",
+   "fileCount": 663,
+   "totalBytes": 9344182,
+   "headSha": "30975d5750c33b38b6bf19d7c2d129360416fff5",
+   "lastCommit": "2026-12-08T17:43:57-05:00"
+  },
+  {
+   "repo": "apache/commons-pool",
+   "license": "Apache-2.0",
+   "fileCount": 125,
+   "totalBytes": 1155476,
+   "headSha": "c326e5e98362a633b6da3d5d388731f8cb1160c3",
+   "lastCommit": "2026-11-30T18:31:53Z"
+  },
+  {
+   "repo": "apache/commons-text",
+   "license": "Apache-2.0",
+   "fileCount": 219,
+   "totalBytes": 2138287,
+   "headSha": "e11ec46d5cd8731e5f02568cdbaf752503a47204",
+   "lastCommit": "2026-12-08T17:04:12-05:00"
+  },
+  {
+   "repo": "apache/httpcomponents-client",
+   "license": "Apache-2.0",
+   "fileCount": 1207,
+   "totalBytes": 8507731,
+   "headSha": "e5da7f7d53093ef3068628a2c048a234ec8722cb",
+   "lastCommit": "2026-12-07T13:29:40+01:00"
+  },
+  {
+   "repo": "apache/httpcomponents-core",
+   "license": "Apache-2.0",
+   "fileCount": 1192,
+   "totalBytes": 7345526,
+   "headSha": "b72fa4af6799783fab39cded2d188368d683c060",
+   "lastCommit": "2026-12-10T11:19:06+01:00"
+  },
+  {
+   "repo": "assertj/assertj",
+   "license": "Apache-2.0",
+   "fileCount": 3949,
+   "totalBytes": 18097929,
+   "headSha": "f4cef587cffe0a03b373a7fff1fd2c05decec131",
+   "lastCommit": "2026-12-10T15:22:00+01:00"
+  },
+  {
+   "repo": "ben-manes/caffeine",
+   "license": "Apache-2.0",
+   "fileCount": 704,
+   "totalBytes": 6744413,
+   "headSha": "4c0be86603686df5536a11aeda0edcc244b519c0",
+   "lastCommit": "2026-12-10T11:00:29-08:00"
+  },
+  {
+   "repo": "brettwooldridge/HikariCP",
+   "license": "Apache-2.0",
+   "fileCount": 114,
+   "totalBytes": 695146,
+   "headSha": "a4d93f4f85517f90e632b795486d7102e933d7ff",
+   "lastCommit": "2026-06-15T06:05:14+09:00"
+  },
+  {
+   "repo": "circe/circe",
+   "license": "Apache-2.0",
+   "fileCount": 230,
+   "totalBytes": 959077,
+   "headSha": "a0b1292fd06de33acab2c62934ec18621fe51d72",
+   "lastCommit": "2026-11-30T12:28:45+01:00"
+  },
+  {
+   "repo": "com-lihaoyi/fastparse",
+   "license": "MIT",
+   "fileCount": 86,
+   "totalBytes": 675382,
+   "headSha": "475d042bc267c53e3ac7d383dc01271cdb4862a6",
+   "lastCommit": "2026-01-14T19:43:54+08:00"
+  },
+  {
+   "repo": "com-lihaoyi/upickle",
+   "license": "MIT",
+   "fileCount": 147,
+   "totalBytes": 830824,
+   "headSha": "87e0b24b8c811e174ebd680839e4edf1e62abe71",
+   "lastCommit": "2026-02-14T11:37:17+07:00"
+  },
+  {
+   "repo": "google/auto",
+   "license": "Apache-2.0",
+   "fileCount": 321,
+   "totalBytes": 2258766,
+   "headSha": "b92b73a658274671c7b3ab672d47f0800d664a66",
+   "lastCommit": "2026-12-08T11:05:23-08:00"
+  },
+  {
+   "repo": "google/gson",
+   "license": "Apache-2.0",
+   "fileCount": 271,
+   "totalBytes": 2145418,
+   "headSha": "b222bd63834fe33649c621ecf25b8b1d1f9b0640",
+   "lastCommit": "2026-12-08T10:29:22-08:00"
+  },
+  {
+   "repo": "google/guava",
+   "license": "Apache-2.0",
+   "fileCount": 1896,
+   "totalBytes": 19691105,
+   "headSha": "6d153e6dde83b47ffb38aea7235b2f28bf665403",
+   "lastCommit": "2026-12-10T11:05:16-08:00"
+  },
+  {
+   "repo": "google/guice",
+   "license": "Apache-2.0",
+   "fileCount": 631,
+   "totalBytes": 3942452,
+   "headSha": "68160608741c653ed6f86dfe5bc1adfa9d766862",
+   "lastCommit": "2026-10-30T09:21:54-07:00"
+  },
+  {
+   "repo": "google/jimfs",
+   "license": "Apache-2.0",
+   "fileCount": 114,
+   "totalBytes": 864466,
+   "headSha": "bbb46f017b0114194ee94030af03e9985df8bacb",
+   "lastCommit": "2026-12-07T11:13:20-08:00"
+  },
+  {
+   "repo": "google/truth",
+   "license": "Apache-2.0",
+   "fileCount": 185,
+   "totalBytes": 2203391,
+   "headSha": "d14afb50ac7301e34e61eb3cc5a7ae05e648fdd2",
+   "lastCommit": "2026-12-08T10:11:39-08:00"
+  },
+  {
+   "repo": "hamcrest/JavaHamcrest",
+   "license": "BSD",
+   "fileCount": 181,
+   "totalBytes": 545228,
+   "headSha": "3d58e993a5d12e65ec1309497cf8fab4bf5f3645",
+   "lastCommit": "2024-11-30T11:56:31+11:00"
+  },
+  {
+   "repo": "http4s/http4s",
+   "license": "Apache-2.0",
+   "fileCount": 677,
+   "totalBytes": 3464751,
+   "headSha": "9ea5b21a7a0469a5395177aaa64ad0b01e726a50",
+   "lastCommit": "2026-12-08T17:57:02-05:00"
+  },
+  {
+   "repo": "lightbend/scala-logging",
+   "license": "Apache-2.0",
+   "fileCount": 19,
+   "totalBytes": 149816,
+   "headSha": "092fd2b58b9a2294a3e558b63f381a0251ac9697",
+   "lastCommit": "2026-12-04T22:03:33+08:00"
+  },
+  {
+   "repo": "milessabin/shapeless",
+   "license": "Apache-2.0",
+   "fileCount": 171,
+   "totalBytes": 1461287,
+   "headSha": "b580125c783501d108cd396022dc0a475af6dd87",
+   "lastCommit": "2026-12-08T10:25:10+02:00"
+  },
+  {
+   "repo": "mockito/mockito",
+   "license": "MIT",
+   "fileCount": 1016,
+   "totalBytes": 3649138,
+   "headSha": "6cdb55625f65834c8a46d32099f5555235de3277",
+   "lastCommit": "2026-12-08T20:13:54+01:00"
+  },
+  {
+   "repo": "qos-ch/slf4j",
+   "license": "other",
+   "fileCount": 284,
+   "totalBytes": 1121508,
+   "headSha": "69d28be9fba7a9c0072dfbac8cbee8e40bb965d5",
+   "lastCommit": "2026-10-04T18:52:19+02:00"
+  },
+  {
+   "repo": "scala/scala-parser-combinators",
+   "license": "Apache-2.0",
+   "fileCount": 53,
+   "totalBytes": 161327,
+   "headSha": "5089919984e0adffddc6ea32c3cbae8ca96f770e",
+   "lastCommit": "2026-12-08T12:42:20+09:00"
+  },
+  {
+   "repo": "scala/scala-xml",
+   "license": "Apache-2.0",
+   "fileCount": 112,
+   "totalBytes": 390145,
+   "headSha": "dbbfd0f3188913da0e978bcfbb5a45957acf50b4",
+   "lastCommit": "2026-12-07T20:53:13-05:00"
+  },
+  {
+   "repo": "scopt/scopt",
+   "license": "MIT",
+   "fileCount": 29,
+   "totalBytes": 155558,
+   "headSha": "598777249e67501a6d37f0354c49f4f9963bef9d",
+   "lastCommit": "2026-12-03T12:02:15-05:00"
+  },
+  {
+   "repo": "square/javapoet",
+   "license": "Apache-2.0",
+   "fileCount": 39,
+   "totalBytes": 441476,
+   "headSha": "b9017a9503b76e11b4ad4c1a9f050e2d29112cb0",
+   "lastCommit": "2024-10-10T14:04:58-07:00"
+  },
+  {
+   "repo": "typelevel/cats",
+   "license": "Apache-2.0",
+   "fileCount": 833,
+   "totalBytes": 3683473,
+   "headSha": "f5b36d257b2e863b144a755ac11332ba394bc1d2",
+   "lastCommit": "2026-12-07T18:01:30+03:00"
+  },
+  {
+   "repo": "typelevel/cats-effect",
+   "license": "Apache-2.0",
+   "fileCount": 462,
+   "totalBytes": 2216924,
+   "headSha": "de84c01f76b2f42fcee9d43aba66c82992add103",
+   "lastCommit": "2026-09-28T11:24:16-05:00"
+  },
+  {
+   "repo": "typelevel/doobie",
+   "license": "MIT",
+   "fileCount": 292,
+   "totalBytes": 1480031,
+   "headSha": "5df525c8e0020e66717fae8064567ed7b161e3c1",
+   "lastCommit": "2026-12-08T20:24:45Z"
+  },
+  {
+   "repo": "typelevel/fs2",
+   "license": "MIT",
+   "fileCount": 457,
+   "totalBytes": 2509364,
+   "headSha": "f679d5b45054c133406ba1f5b08b403efd705aff",
+   "lastCommit": "2026-11-19T08:01:07-05:00"
+  },
+  {
+   "repo": "typelevel/scalacheck",
+   "license": "BSD",
+   "fileCount": 64,
+   "totalBytes": 367802,
+   "headSha": "32d482ce5359bafe02dc535df9a153c54e2e4767",
+   "lastCommit": "2026-12-07T11:33:05-05:00"
+  }
+ ]
+}
