@@ -200,3 +200,14 @@ Top 10, the same index and question set for every run.
 - Both ranked orders were worse, so the default order was put back; the "after" file is byte identical to "before". See `DECISIONS.md`.
 - Rerun the "after" score with the reproduce steps, writing `--output results/usage-score-after.json`.
 
+## 2026-12-28: usages order changed after review
+The review failed the unchanged order: the task asks for short, clear, non-test code first. Same index and question set as the runs above.
+
+| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
+|---|---|---|---|---|
+| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
+| after | 16 of 20 | 0.533 | 0.449 | `usage-score-after.json` |
+
+- This "after" replaces the one in the entry above.
+- About 30 orders were tried to find it; see "usages order, short code first" in `DECISIONS.md`.
+

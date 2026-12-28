@@ -83,8 +83,8 @@ class UsageFinderSpec extends AnyFunSuite {
 
   test("repos take turns in rank order and k cuts the files, not the counts") {
     val usages = finder.find("a.x.Token", 3)
-    //the fixture ranks neither repo, so repos go by name; Wild has the higher class token count
-    assert(usages.files.map(_.path) == Seq("Wild.java", "Renamed.scala", "Direct.java"))
+    //Wild has the higher class token count in r/one, but is the longer file, so r/two's turn comes first
+    assert(usages.files.map(_.path) == Seq("Renamed.scala", "Wild.java", "Direct.java"))
     assert(usages.totalFiles == 4)
   }
 
@@ -110,6 +110,16 @@ class UsageFinderSpec extends AnyFunSuite {
     val tests = found.find("a.x.Token", 50, testsOnly = true)
     assert(tests.files.map(_.path) == Seq("tests/Uses.java"))
     assert((tests.matches, tests.totalFiles, tests.repos) == ((all.matches, all.totalFiles, all.repos)))
+  }
+
+  test("inside a turn code goes before tests and short files before long ones") {
+    val filler = (1 to 200).map(i => "int filler" + i + ";")
+    //repos go by name, so without the two rules the order would be a-test, b-long, c-short
+    val found = finderFor(user("r/a-test", "test/Uses.java", "Token a;"), user("r/b-long", "Long.java", ("Token a;" +: filler): _*),
+      user("r/c-short", "Short.java", "Token a;"), user("r/c-short", "Second.java", "Token a;"))
+    //the second file of a repo waits for every first file, even a long test
+    assert(ordered(found) == Seq(("r/c-short", "Second.java"), ("r/b-long", "Long.java"), ("r/a-test", "test/Uses.java"),
+      ("r/c-short", "Short.java")))
   }
 
   test("test files are told apart by directory and by file name") {
