@@ -9,8 +9,11 @@
   --muted: #636c76;
   --border: #d8dee4;
   --code-bg: #f6f8fa;
+  --line-bg: #eaf0f8; /* the line named by the address */
   --accent: #0969da;
   --mark: #fff1a8;
+  --kw: #8a3391;
+  --str: #176639;
 
   --s1: 4px;
   --s2: 8px;
@@ -32,8 +35,11 @@
     --muted: #8b949e;
     --border: #30363d;
     --code-bg: #161b22;
+    --line-bg: #1c2532;
     --accent: #58a6ff;
     --mark: #5a4a12;
+    --kw: #d2a8ff;
+    --str: #8ddb9c;
   }
 }
 
@@ -117,7 +123,7 @@ button { font: inherit; color: inherit; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--muted);
-  font: 400 12px/16px var(--font-mono);
+  font: 400 13px/16px var(--font-mono);
   pointer-events: none;
 }
 
@@ -252,8 +258,54 @@ pre.code mark { background: var(--mark); color: inherit; }
 
 /* ---- file page ---- */
 .file-head { padding-bottom: var(--s3); }
-.file-code .ln { scroll-margin-top: var(--s5); }
-.file-code .ln.target { box-shadow: inset 2px 0 var(--accent); background: var(--border); }
+.file-head .hit-path .file { color: var(--text); } /* a heading, not a link */
+/* --bar is the height of the sticky bar (file.js); the number needs it too, for when it takes focus */
+.file-code .ln, .file-code .gutter { scroll-margin-top: calc(var(--bar, 0px) + var(--s2)); }
+.file-code .ln.target { box-shadow: inset 2px 0 var(--accent); background: var(--line-bg); }
+.file-code .ln.target .gutter { color: var(--text); font-weight: 500; }
+.file-code .com { color: var(--muted); }
+.file-code .str { color: var(--str); }
+.file-code .kw { color: var(--kw); }
+/* a match is read on --mark, so it takes the plain text colour; this has to outrank the three rules above */
+.file-code mark .com, .file-code mark .str, .file-code mark .kw { color: inherit; }
+.file-code mark.current { outline: 2px solid var(--accent); }
+
+/* stays in reach while reading down the file */
+.match-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+/* not found: only the way back is left, so no rule under it */
+.match-bar.bare { position: static; border-bottom: 0; }
+/* says which file this is once the heading has scrolled away */
+.match-file { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-mono); font-weight: 500; }
+.match-count { min-width: 0; margin-left: auto; overflow-wrap: anywhere; }
+.match-steps { display: flex; gap: var(--s4); }
+.step { padding: var(--s1) 0; border: 0; background: none; color: var(--secondary); cursor: pointer; }
+.step:hover { color: var(--text); }
+.step-next { color: var(--accent); font-weight: 500; }
+.step-next:hover { color: var(--accent); text-decoration: underline; }
+.step kbd { margin-left: var(--s1); padding: 0 var(--s1); border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); font: 400 13px/16px var(--font-mono); display: inline-block; }
+
+@media (max-width: 40rem) {
+  /* two rows: the way back and the file, then the count and the steps */
+  .match-file { flex: 1 1 calc(100% - 8rem); }
+  .match-count { margin-left: 0; }
+  .match-count.none { flex-basis: 100%; }
+  .match-steps { margin-left: auto; }
+  .step kbd { display: none; }
+  /* the code runs to the screen edges, so fewer lines wrap */
+  pre.file-code { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); padding-right: var(--s2); border-radius: 0; }
+  .file-code .ln { column-gap: var(--s2); }
+}
 
 table.data { width: 100%; border-collapse: collapse; }
 table.data th, table.data td { padding: var(--s2) var(--s3) var(--s2) 0; border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; vertical-align: baseline; }

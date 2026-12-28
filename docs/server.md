@@ -41,7 +41,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
   Every card is labelled with the file's `input` value (or "not recorded in file"). A file whose shape does not match its view falls back to the generic table. `scripts/dev-results-ui.sh [index-dir]` serves the UI on port 8097 for checking.
 - `GET /api/health` : `{status, numDocs, numTerms, numRepos, generation, subset}` (`numRepos` = distinct repos in `docs.tsv`).
 - `POST /api/demo/add` `{"name":"<identifier>"}` : demo only, see below. `GET /api/demo/status` : `{enabled, overlayDocs, max}`.
-- Static UI (flat file names only): `/` (`index.html`), `/how.html`, `/benchmarks.html` and `/file.html`, with `style.css`, `how.css`, `benchmarks.css` and the ES modules `main.js`, `api.js`, `dom.js`, `results.js`, `search.js`, `file.js`, `file-view.js`, `demo.js`, `how.js`, `benchmarks.js`. See `UI.md`.
+- Static UI (flat file names only): `/` (`index.html`), `/how.html`, `/benchmarks.html` and `/file.html`, with `style.css`, `how.css`, `benchmarks.css` and the ES modules `main.js`, `api.js`, `dom.js`, `results.js`, `search.js`, `file.js`, `file-view.js`, `highlight.js`, `match-nav.js`, `demo.js`, `how.js`, `benchmarks.js`. See `UI.md`.
 
 Errors are `{"error": "..."}` with no stack traces; details go to the log.
 
