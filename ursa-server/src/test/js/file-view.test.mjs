@@ -34,6 +34,34 @@ test("colouring keeps the text, and a match stays one mark across colours", () =
   assert.deepEqual(tags(src).filter((t) => t !== "span" && t !== "mark"), []);
 });
 
+test("colouring a long line reads each span a fixed number of times", () => {
+  const reads = (count) => {
+    const text = "ab ".repeat(count);
+    const ranges = Array.from({ length: count }, (_, i) => [3 * i, 3 * i + 2]);
+    let n = 0;
+    const syntax = new Proxy(ranges.map(([a, b]) => [a, b, "kw"]), {
+      get: (target, key) => { if (/^\d+$/.test(key)) n++; return target[key]; }
+    });
+    const [, src] = renderLine(1, text, ranges, syntax).children;
+    assert.equal(text, src.children.map((c) => typeof c === "string" ? c : c.children[0].children[0]).join(""));
+    return n;
+  };
+  assert.ok(reads(2000) <= 2 * reads(1000) + 10);
+  assert.ok(reads(1000) <= 3000);
+});
+
+test("colours that cross a match boundary stay whole", () => {
+  const [, src] = renderLine(1, "abcdefghij", [[2, 4], [6, 7]], [[1, 8, "str"]]).children;
+  const shape = (node) => typeof node === "string" ? node : node.tag + "(" + node.children.map(shape).join(",") + ")";
+  assert.equal(src.children.map(shape).join(" "), "a span(b) mark(span(cd)) span(ef) mark(span(g)) span(h) ij");
+});
+
+test("an extremely long line is not coloured, and its matches are still marked", () => {
+  const text = "x".repeat(100001);
+  const [, src] = renderLine(1, text, [[0, 1]], [[0, 5, "kw"]]).children;
+  assert.deepEqual(tags(src), ["span", "mark"]);
+});
+
 test("batches cover every line once and stay small", () => {
   for (const lines of [[], ["a"], Array(1201).fill("x"), Array(10).fill("y".repeat(30000))]) {
     const ranges = batches(lines);

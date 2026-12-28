@@ -4,33 +4,46 @@ import { el } from "./dom.js";
 // A batch ends at whichever limit comes first, so the browser can respond between batches.
 const BATCH_LINES = 500;
 const BATCH_CHARS = 40000;
+// A longer line (minified or generated code) stays plain: thousands of spans in it freeze the page.
+const COLOUR_CHARS = 100000;
 
-// Appends text[from, to) to node, wrapping the coloured parts in spans.
-function appendColoured(node, text, from, to, syntax) {
-  let position = from;
-  for (const [start, end, kind] of syntax) {
-    const a = Math.max(start, position);
-    const b = Math.min(end, to);
-    if (a >= b) continue;
-    if (a > position) node.append(text.substring(position, a));
-    node.append(el("span", { class: kind, text: text.substring(a, b) }));
-    position = b;
-  }
-  if (to > position) node.append(text.substring(position, to));
+// Returns a function that appends text[from, to) to a node, wrapping the coloured parts in spans.
+// It is called for consecutive pieces of one line, so it never looks back at a span it has passed:
+// a long line costs matches + spans, not matches x spans.
+function colouredWriter(text, syntax) {
+  let next = 0; // the first span that does not end before the current piece
+  return (node, from, to) => {
+    let position = from;
+    while (next < syntax.length) {
+      const [start, end, kind] = syntax[next];
+      if (start >= to) break;
+      const a = Math.max(start, position);
+      const b = Math.min(end, to);
+      if (a < b) {
+        if (a > position) node.append(text.substring(position, a));
+        node.append(el("span", { class: kind, text: text.substring(a, b) }));
+        position = b;
+      }
+      if (end > to) break; // the rest of this span belongs to the next piece
+      next++;
+    }
+    if (to > position) node.append(text.substring(position, to));
+  };
 }
 
 // Each match is one <mark>, whatever colours it covers.
 export function renderLine(number, text, matches, syntax = []) {
   const src = el("span", { class: "src" });
+  const write = colouredWriter(text, text.length > COLOUR_CHARS ? [] : syntax);
   let position = 0;
   for (const [start, end] of matches) {
-    appendColoured(src, text, position, start, syntax);
+    write(src, position, start);
     const mark = el("mark");
-    appendColoured(mark, text, start, end, syntax);
+    write(mark, start, end);
     src.append(mark);
     position = end;
   }
-  appendColoured(src, text, position, text.length, syntax);
+  write(src, position, text.length);
   return el("div", { class: "ln", id: "L" + number }, [
     el("a", { class: "gutter", href: "#L" + number, text: String(number) }),
     src

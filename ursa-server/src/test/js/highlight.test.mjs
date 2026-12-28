@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { highlighter } from "../../main/resources/ui/highlight.js";
-import { hasTerms, hitOnLine, hitsOf, stepFrom } from "../../main/resources/ui/match-nav.js";
+import { hasTerms, hitsOf, selectionFor, stepFrom, stepKey } from "../../main/resources/ui/match-nav.js";
 
 // Each line as "kind:text" pieces.
 function colour(lang, lines) {
@@ -76,9 +76,32 @@ test("a query of filters or lone letters has nothing to match", () => {
   }
 });
 
-test("a line in the address selects its first match, or nothing", () => {
+test("a line in the address wins, when the page opens and after it", () => {
   const hits = hitsOf([[3, [[0, 1], [4, 5]]], [9, [[0, 1]]]]);
-  assert.equal(hitOnLine(hits, 9), 2);
-  assert.equal(hitOnLine(hits, 3), 0);
-  assert.equal(hitOnLine(hits, 4), -1);
+  for (const opening of [true, false]) {
+    assert.deepEqual(selectionFor(hits, "#L9", opening), { addressLine: 9, current: 2 });
+    assert.deepEqual(selectionFor(hits, "#L4", opening), { addressLine: 4, current: -1 });
+  }
+});
+
+test("with no line, opening selects the first match and Back clears", () => {
+  const hits = hitsOf([[3, [[0, 1]]]]);
+  for (const hash of ["", "#top", "#L"]) {
+    assert.deepEqual(selectionFor(hits, hash, true), { addressLine: 0, current: 0 });
+    assert.deepEqual(selectionFor(hits, hash, false), { addressLine: 0, current: -1 });
+  }
+  assert.deepEqual(selectionFor([], "", true), { addressLine: 0, current: -1 });
+});
+
+test("n and p step, unless a modifier is held or the person is typing", () => {
+  const press = (key, extra) => stepKey({ key, target: { tagName: "BODY" }, ...extra });
+  assert.equal(press("n"), 1);
+  assert.equal(press("p"), -1);
+  assert.equal(press("N"), 0);
+  assert.equal(press("x"), 0);
+  for (const key of ["n", "p"]) {
+    for (const modifier of ["metaKey", "ctrlKey", "altKey"]) assert.equal(press(key, { [modifier]: true }), 0, modifier);
+    for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) assert.equal(press(key, { target: { tagName } }), 0, tagName);
+    assert.equal(press(key, { target: { tagName: "DIV", isContentEditable: true } }), 0);
+  }
 });

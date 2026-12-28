@@ -3,7 +3,7 @@ import { describeError, fileApi } from "./api.js";
 import { el, focusSearchOnSlash, githubUrl, plural } from "./dom.js";
 import { batches, renderLine } from "./file-view.js";
 import { highlighter } from "./highlight.js";
-import { hasTerms, hitOnLine, hitsOf, stepFrom } from "./match-nav.js";
+import { hasTerms, hitsOf, selectionFor, stepFrom, stepKey } from "./match-nav.js";
 
 const input = document.querySelector("#q");
 const title = document.querySelector("#title");
@@ -25,11 +25,6 @@ let current = -1; // index into hits, -1 when none is selected
 let addressLine = 0; // the line named by the address, 0 when there is none
 let pending = false; // the place to show is not on the page yet
 let scrolledTo = null; // where our last scroll left the window
-
-function lineNamedByAddress() {
-  const wanted = /^#L(\d+)$/.exec(location.hash);
-  return wanted ? Number(wanted[1]) : 0;
-}
 
 function showCount() {
   if (!searching) return;
@@ -61,11 +56,9 @@ function reveal() {
   scrolledTo = window.scrollY;
 }
 
-// The address names a line: that wins. A match on that line is selected, so n carries on from it.
-// It names none (Back, after a line number was clicked): nothing stays selected, and n starts at the top.
+// Takes the selection from the address again, after it changed or its line number was clicked again.
 function followAddress() {
-  addressLine = lineNamedByAddress();
-  current = addressLine ? hitOnLine(hits, addressLine) : -1;
+  ({ addressLine, current } = selectionFor(hits, location.hash, false));
   showCount();
   reveal();
 }
@@ -73,8 +66,7 @@ function followAddress() {
 function step(direction) {
   if (!hits.length) return;
   current = stepFrom(hits, current, direction, addressLine);
-  // the person has moved on from the line in the address
-  if (addressLine) history.replaceState(null, "", location.pathname + location.search);
+  // the person has moved on from the line in the address; the address itself stays, so Back still works
   addressLine = 0;
   showCount();
   reveal();
@@ -157,9 +149,7 @@ async function load() {
     name.hidden = false;
     hits = hitsOf(file.matches);
     steps.hidden = !hits.length;
-    addressLine = lineNamedByAddress();
-    if (addressLine) current = hitOnLine(hits, addressLine);
-    else if (hits.length) current = 0;
+    ({ addressLine, current } = selectionFor(hits, location.hash, true));
     showCount();
     pending = Boolean(addressLine) || current >= 0;
     renderCode(file);
@@ -174,12 +164,20 @@ async function load() {
 document.querySelector("#prev").addEventListener("click", () => step(-1));
 document.querySelector("#next").addEventListener("click", () => step(1));
 document.addEventListener("keydown", (event) => {
-  if ((event.key !== "n" && event.key !== "p") || event.metaKey || event.ctrlKey || event.altKey) return;
-  const target = event.target;
-  if (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+  const direction = stepKey(event);
+  if (!direction) return;
   event.preventDefault();
-  step(event.key === "n" ? 1 : -1);
+  step(direction);
 });
+// clicking the number of the line already in the address changes no hash, so follow it from the click
+code.addEventListener("click", (event) => {
+  const number = event.target.closest("a.gutter");
+  if (!number || number.hash !== location.hash || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  followAddress();
+});
+// the bar is taller on a narrow screen and with a long query; lines scrolled to must clear it
+new ResizeObserver(() => code.style.setProperty("--bar", bar.offsetHeight + "px")).observe(bar);
 // we place the window ourselves, so the browser must not restore an older position over it
 history.scrollRestoration = "manual";
 window.addEventListener("hashchange", followAddress);

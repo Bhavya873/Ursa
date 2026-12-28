@@ -7,9 +7,23 @@ export function hasTerms(q) {
       .some((id) => /^(\p{Nd}|.{2,})$/u.test(id.replace(/[_-]/g, ""))));
 }
 
-// The match to select when the address names a line: the first one on it, else none (-1).
-export function hitOnLine(hits, line) {
-  return hits.findIndex((hit) => hit.line === line);
+// What the address selects. A line it names (#L12) wins, with the first match on that line, if any.
+// With no line: the first match when the page opens, nothing after a change of address (Back).
+export function selectionFor(hits, hash, opening) {
+  const wanted = /^#L(\d+)$/.exec(hash);
+  const addressLine = wanted ? Number(wanted[1]) : 0;
+  let current = -1;
+  if (addressLine) current = hits.findIndex((hit) => hit.line === addressLine);
+  else if (opening && hits.length) current = 0;
+  return { addressLine, current };
+}
+
+// +1 for n, -1 for p, 0 for any other key, with a modifier held, or while typing in a field.
+export function stepKey(event) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return 0;
+  const target = event.target;
+  if (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return 0;
+  return event.key === "n" ? 1 : event.key === "p" ? -1 : 0;
 }
 
 // Which match is next. A hit is one marked range: its line and its place among the marks of that line.

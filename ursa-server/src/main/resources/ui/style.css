@@ -259,7 +259,8 @@ pre.code mark { background: var(--mark); color: inherit; }
 /* ---- file page ---- */
 .file-head { padding-bottom: var(--s3); }
 .file-head .hit-path .file { color: var(--text); } /* a heading, not a link */
-.file-code .ln { scroll-margin-top: var(--s5); }
+/* --bar is the height of the sticky bar (file.js); the number needs it too, for when it takes focus */
+.file-code .ln, .file-code .gutter { scroll-margin-top: calc(var(--bar, 0px) + var(--s2)); }
 .file-code .ln.target { box-shadow: inset 2px 0 var(--accent); background: var(--line-bg); }
 .file-code .ln.target .gutter { color: var(--text); font-weight: 500; }
 .file-code .com { color: var(--muted); }
