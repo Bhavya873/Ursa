@@ -71,7 +71,6 @@ export function describeError(err) {
 export function searchApi(query, options = {}) {
   const mode = options.mode || "and";
   let url = "/api/search?q=" + encodeURIComponent(query) + "&k=" + (options.k || 8) + "&mode=" + mode;
-  if (options.lang) url += "&lang=" + options.lang;
   return request(url, { signal: options.signal });
 }
 
