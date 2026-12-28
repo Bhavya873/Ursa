@@ -211,7 +211,6 @@ a.hit-path:hover { text-decoration: underline; }
 .hit-path .repo { color: var(--secondary); }
 .hit-path .dir { color: var(--muted); }
 .hit-path .file { color: var(--accent); font-weight: 500; }
-span.hit-path .file { color: var(--text); }
 .hit-meta { flex: none; color: var(--muted); font-size: 12px; }
 
 @media (max-width: 40rem) {
@@ -227,7 +226,7 @@ span.hit-path .file { color: var(--text); }
 .why-body p + p { margin-top: var(--s1); }
 
 .copies { margin-top: var(--s2); font-size: 12px; overflow-wrap: anywhere; }
-.copies a, .copies .mono { margin-left: var(--s1); }
+.copies a { margin-left: var(--s1); }
 .copies a { font-family: var(--font-mono); }
 
 /* ---- tables and code (reused by later pages) ---- */
@@ -248,6 +247,13 @@ pre.code mark { background: var(--mark); color: inherit; }
 .code .ln { display: grid; grid-template-columns: var(--gutter, 4ch) 1fr; column-gap: var(--s3); }
 .code .gutter { color: var(--muted); text-align: right; user-select: none; }
 .code .src { min-height: 1.5em; }
+.code a.gutter { text-decoration: none; }
+.code a.gutter:hover { color: var(--accent); text-decoration: underline; }
+
+/* ---- file page ---- */
+.file-head { padding-bottom: var(--s3); }
+.file-code .ln { scroll-margin-top: var(--s5); }
+.file-code .ln.target { box-shadow: inset 2px 0 var(--accent); background: var(--border); }
 
 table.data { width: 100%; border-collapse: collapse; }
 table.data th, table.data td { padding: var(--s2) var(--s3) var(--s2) 0; border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; vertical-align: baseline; }

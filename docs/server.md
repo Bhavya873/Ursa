@@ -28,6 +28,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
 
 ## API
 - `GET /api/search?q=&k=&mode=and|or&lang=` : query text may hold `lang:`, `repo:`, `path:` filters. Returns `{query, mode, terms, filters, total, tookMs, hits:[{docId, repo, path, lang, license, demo, score:{bm25, repoRank, final}, matchedTerms, snippet:[{line, text, matches:[[start,end]]}]}]}`. `termStats:[{term, df}]` gives, per query term, the document count used by BM25. `demo` is true only for overlay documents.
+- `GET /api/file?repo=&path=&q=` : `{repo, path, lang, license, demo, lines:[text], matches:[[line, [[start,end]]]]}`. The whole text of one indexed (or demo overlay) file; `q` is optional and only sets the matches. 404 when `(repo, path)` is not in the index. Nothing is read by file system path.
 - `GET /api/related?term=` : `{term, related:[{term, pmi}]}`.
 - `POST /api/explain` : raw code text body (max 20 KB). Each non-empty line is treated as one document. Returns `tokens`, `termFrequencies`, `terms:[{term, df, postings, gaps, hex, postingHex, sizes:{rawLongs, gapFixed, gapVariable}}]`, `totals`.
 - `GET /api/results` : `[{name, data}]`, one per `results/*.json` (`name` has `.json` stripped); `[]` when none. The UI recognises files by name and draws purpose-built views, falling back to a generic key/value table (nested objects as indented rows) for unknown files:
@@ -40,7 +41,7 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
   Every card is labelled with the file's `input` value (or "not recorded in file"). A file whose shape does not match its view falls back to the generic table. `scripts/dev-results-ui.sh [index-dir]` serves the UI on port 8097 for checking.
 - `GET /api/health` : `{status, numDocs, numTerms, numRepos, generation, subset}` (`numRepos` = distinct repos in `docs.tsv`).
 - `POST /api/demo/add` `{"name":"<identifier>"}` : demo only, see below. `GET /api/demo/status` : `{enabled, overlayDocs, max}`.
-- Static UI (flat file names only): `/` (`index.html`), `/how.html` and `/benchmarks.html`, with `style.css`, `how.css`, `benchmarks.css` and the ES modules `main.js`, `api.js`, `dom.js`, `results.js`, `search.js`, `demo.js`, `how.js`, `benchmarks.js`. See `UI.md`.
+- Static UI (flat file names only): `/` (`index.html`), `/how.html`, `/benchmarks.html` and `/file.html`, with `style.css`, `how.css`, `benchmarks.css` and the ES modules `main.js`, `api.js`, `dom.js`, `results.js`, `search.js`, `file.js`, `file-view.js`, `demo.js`, `how.js`, `benchmarks.js`. See `UI.md`.
 
 Errors are `{"error": "..."}` with no stack traces; details go to the log.
 

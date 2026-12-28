@@ -148,7 +148,7 @@ function render(res, signal, rankWeight) {
   renderedCount = res.total.toLocaleString("en-US") + (res.total === 1 ? " file" : " files") + " · " + Math.round(res.tookMs) + " ms";
   countEl.textContent = renderedCount;
   for (const row of foldHits(res.hits)) {
-    list.append(renderRow(row, res.termStats, rankWeight));
+    list.append(renderRow(row, res.termStats, rankWeight, state.q));
   }
   if (res.hits.length === 0) showEmpty();
   loadRelated(res, signal);

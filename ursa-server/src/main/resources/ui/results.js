@@ -1,15 +1,8 @@
 // Markup for one search hit, and folding of copies.
-import { el } from "./dom.js";
+import { appendMarked, el, fileUrl, githubUrl } from "./dom.js";
 
 export function fileName(hit) {
   return hit.path.split("/").pop();
-}
-
-export function githubUrl(hit) {
-  const repoLooksRight = /^[\w.-]+\/[\w.-]+$/.test(hit.repo);
-  if (hit.demo || !repoLooksRight) return null;
-  const path = hit.path.split("/").map(encodeURIComponent).join("/");
-  return "https://github.com/" + hit.repo + "/blob/HEAD/" + path;
 }
 
 // Same repo, same file name and identical snippet lines as an earlier hit: that hit is a copy.
@@ -39,21 +32,16 @@ export function foldHits(hits) {
   return rows;
 }
 
-// The code snippet: a line-number gutter, matched ranges wrapped in <mark>.
-function renderSnippet(lines) {
+// The code snippet: line numbers that open the file there, matched ranges wrapped in <mark>.
+function renderSnippet(hit, q) {
   const pre = el("pre", { class: "code" });
-  const widest = Math.max(...lines.map((l) => String(l.line).length), 1);
+  const widest = Math.max(...hit.snippet.map((l) => String(l.line).length), 1);
   pre.style.setProperty("--gutter", widest + "ch");
-  for (const line of lines) {
-    const src = el("span", { class: "src" });
-    let position = 0;
-    for (const [start, end] of line.matches) {
-      if (start > position) src.append(line.text.substring(position, start));
-      src.append(el("mark", { text: line.text.substring(start, end) }));
-      position = end;
-    }
-    src.append(line.text.substring(position));
-    pre.append(el("div", { class: "ln" }, [el("span", { class: "gutter", text: String(line.line) }), src]));
+  for (const line of hit.snippet) {
+    pre.append(el("div", { class: "ln" }, [
+      el("a", { class: "gutter", href: fileUrl(hit, q, line.line), text: String(line.line) }),
+      appendMarked(el("span", { class: "src" }), line.text, line.matches)
+    ]));
   }
   return pre;
 }
@@ -69,14 +57,13 @@ function pathParts(hit) {
   ];
 }
 
-function renderHead(hit) {
-  const url = githubUrl(hit);
-  const path = url
-    ? el("a", { class: "hit-path", href: url, target: "_blank", rel: "noopener noreferrer" }, pathParts(hit))
-    : el("span", { class: "hit-path" }, pathParts(hit));
+function renderHead(hit, q) {
+  const path = el("a", { class: "hit-path", href: fileUrl(hit, q) }, pathParts(hit));
   const lang = hit.lang ? hit.lang.charAt(0).toUpperCase() + hit.lang.slice(1) : "";
-  const meta = (hit.demo ? ["Temporary example"] : [lang, hit.license]).filter(Boolean).join(" · ");
-  return el("div", { class: "hit-head" }, [path, el("span", { class: "hit-meta", text: meta })]);
+  const meta = el("span", { class: "hit-meta", text: (hit.demo ? ["Temporary example"] : [lang, hit.license]).filter(Boolean).join(" · ") });
+  const url = githubUrl(hit);
+  if (url) meta.append(" · ", el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: "GitHub" }));
+  return el("div", { class: "hit-head" }, [path, meta]);
 }
 
 function countText(df) {
@@ -101,23 +88,18 @@ function renderWhy(hit, termStats, rankWeight) {
   return el("details", { class: "why" }, [el("summary", { text: "Why this rank" }), body]);
 }
 
-function renderCopies(copies) {
+function renderCopies(copies, q) {
   const p = el("p", { class: "copies muted", text: copies.length + " more cop" + (copies.length === 1 ? "y:" : "ies:") });
-  for (const copy of copies) {
-    const url = githubUrl(copy);
-    p.append(url
-      ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: copy.path })
-      : el("span", { class: "mono", text: copy.path }));
-  }
+  for (const copy of copies) p.append(el("a", { href: fileUrl(copy, q), text: copy.path }));
   return p;
 }
 
-export function renderRow(row, termStats, rankWeight) {
+export function renderRow(row, termStats, rankWeight, q) {
   const li = el("li", { class: "hit" }, [
-    renderHead(row.hit),
-    renderSnippet(row.hit.snippet),
+    renderHead(row.hit, q),
+    renderSnippet(row.hit, q),
     renderWhy(row.hit, termStats, rankWeight)
   ]);
-  if (row.copies.length) li.append(renderCopies(row.copies));
+  if (row.copies.length) li.append(renderCopies(row.copies, q));
   return li;
 }

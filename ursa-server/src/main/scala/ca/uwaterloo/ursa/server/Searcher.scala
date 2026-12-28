@@ -142,6 +142,14 @@ object Searcher {
     ParsedQuery(terms, lang, repo, path)
   }
 
+  //every line of a file with the offsets of its query matches, for the full file page
+  def fileLines(content: String, terms: Set[String]): Seq[(String, Seq[(Int, Int)])] = {
+    val lines = content.split("\r?\n", -1).toVector
+    //a final newline ends the last line, it does not start another one
+    val trimmed = if (lines.size > 1 && lines.last.isEmpty) lines.init else lines
+    trimmed.map(line => (line, if (terms.isEmpty) Seq.empty else lineMatches(line, terms)))
+  }
+
   private val identifierPattern = "[\\p{L}\\p{Nd}_-]+".r
 
   //picks the line with the most query hits and returns it with two lines either side
@@ -173,7 +181,7 @@ object Searcher {
   }
 
   //offsets of identifiers in the line that produce at least one query term
-  private def lineMatches(line: String, terms: Set[String]): Seq[(Int, Int)] = {
+  def lineMatches(line: String, terms: Set[String]): Seq[(Int, Int)] = {
     identifierPattern.findAllMatchIn(line).filter(m => {
       Tokenizer.tokenize(m.matched).exists(terms.contains)
     }).map(m => (m.start, m.end)).toSeq

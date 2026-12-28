@@ -147,7 +147,7 @@ async function findFile(name, added, started) {
 function showFound(name, added, started, hit, res, rankWeight) {
   const row = foldHits([hit])[0];
   clear(resultList);
-  resultList.append(renderRow(row, res.termStats, rankWeight));
+  resultList.append(renderRow(row, res.termStats, rankWeight, name));
   link.href = "/?q=" + encodeURIComponent(name);
   found.hidden = false;
   clear(metrics);
