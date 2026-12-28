@@ -122,6 +122,16 @@ class UsageFinderSpec extends AnyFunSuite {
       ("r/c-short", "Short.java")))
   }
 
+  test("with one repo, code goes before tests and short files before long ones, ahead of the count") {
+    val filler = (1 to 200).map(i => "int filler" + i + ";")
+    val many = Seq("Token a;", "Token b;", "Token c;")
+    //by count then path alone the order would be the long test, the long file, then the short ones
+    val found = finderFor(user("r/one", "test/Uses.java", (many ++ filler): _*), user("r/one", "Long.java", (many ++ filler): _*),
+      user("r/one", "test/Small.java", "Token a;"), user("r/one", "Short.java", "Token a;"))
+    assert(ordered(found).map(_._2) == Seq("Short.java", "Long.java", "test/Small.java", "test/Uses.java"))
+    assert(ordered(found, testsOnly = true).map(_._2) == Seq("test/Small.java", "test/Uses.java"))
+  }
+
   test("test files are told apart by directory and by file name") {
     Seq("guava-tests/test/com/google/common/io/MoreFilesTest.java", "core/shared/src/test/scala/fs2/BracketSuite.scala",
       "integration-test/Run.java", "Tests/Run.java", "src/main/java/FooTests.java")

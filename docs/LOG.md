@@ -209,5 +209,17 @@ The review failed the unchanged order: the task asks for short, clear, non-test 
 | after | 16 of 20 | 0.533 | 0.449 | `usage-score-after.json` |
 
 - This "after" replaces the one in the entry above.
-- About 30 orders were tried to find it; see "usages order, short code first" in `DECISIONS.md`.
+- Several orders were tried to find it; see "usages order, short code first" in `DECISIONS.md`.
 
+
+## 2026-12-28: the usages rules inside a repo
+The second review found that a repo's own files were still ordered by token count and path. Same index and question set as the runs above.
+
+| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
+|---|---|---|---|---|
+| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
+| rules inside every repo (rejected) | 16 of 20 | 0.435 | 0.294 | `usage-score-in-repo.json` |
+| after | 16 of 20 | 0.533 | 0.424 | `usage-score-after.json` |
+
+- The rules now apply inside a repo only when the class is used in one repo. This "after" replaces the ones in the entries above.
+- The one question it changes is `TypeSpec`, used only in `google/auto`: its first listed answer moved from rank 1 to rank 2.

@@ -155,16 +155,17 @@ class UsageFinder(store: IndexStore) {
 
   //one file per repo in turn, files within a repo by the class token count then path
   //inside a turn: code before tests, then files no longer than the average before longer ones, then repo rank and name
+  //with only one repo there are no turns to share, so code before tests and short before long come before the count
   private def order(credits: Seq[Credit], simple: String): Seq[Credit] = {
     val counts: Map[Long, Int] = Tokenizer.tokenize(simple).lastOption.map(token => store.lookup(token).toMap).getOrElse(Map.empty)
+    def isLong(c: Credit): Boolean = store.docs(c.docId).tokenLen > store.stats.avgDocLen
+    def inTest(c: Credit): Boolean = UsageFinder.isTest(store.docs(c.docId).path)
+    val oneRepo = credits.map(c => store.docs(c.docId).repo).distinct.size == 1
     val byRepo = credits.groupBy(c => store.docs(c.docId).repo).toSeq
       .sortBy { case (repo, _) => (-store.rankOf(repo), repo) }
-      .map { case (_, list) => list.sortBy(c => (-counts.getOrElse(c.docId, 0), store.docs(c.docId).path)) }
+      .map { case (_, list) => list.sortBy(c => (oneRepo && inTest(c), oneRepo && isLong(c), -counts.getOrElse(c.docId, 0), store.docs(c.docId).path)) }
     byRepo.zipWithIndex.flatMap { case (list, repoIndex) =>
-      list.zipWithIndex.map { case (c, turn) =>
-        val doc = store.docs(c.docId)
-        ((turn, UsageFinder.isTest(doc.path), doc.tokenLen > store.stats.avgDocLen, repoIndex), c)
-      }
+      list.zipWithIndex.map { case (c, turn) => ((turn, inTest(c), isLong(c), repoIndex), c) }
     }.sortBy(_._1).map(_._2)
   }
 
