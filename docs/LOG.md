@@ -167,3 +167,17 @@ Ran the server on a scratch copy of `data/corpus40/index` (the index's own `resu
 - `package-demo-index.sh` ships every results `.json` and `.csv` except `*-synthetic.*` and `*-fixture.*`.
 
 - Verified: `run-pipeline.sh` on `data/corpus40/corpus` (scratch dirs) gives the same counts as the committed results (only timings and paths differ). A run with `-p abc` failed at buildindex and left no INDEX_DIR and no results dir; the rerun succeeded. `results/corpus-stats.json` got `reposIndexed: 40`, `reposExcluded: 0` and an empty `excludedLicenseCounts` from rerunning `CorpusReport`; nothing else in it changed.
+
+## 2026-12-28: first score of `/api/usages`
+- Index rebuilt from `data/corpus40/corpus` into a scratch directory (`data/usage-index`); its `docs.tsv` is byte identical to the served index. `repo_rank.tsv` and `repos.tsv` were copied over. The live index has no `imports.tsv` yet, so it answers 404 on `/api/usages` until it is rebuilt.
+- `results/usage-score.json` (top 10): a listed file for 15 of 20 questions, mean share of listed files 0.508, mean reciprocal rank 0.386. The order and the question set were not changed after this run.
+- The five misses: `Stream` shows `java.util.stream.Stream` while the listed files import `fs2.Stream`. `Resource` shows `cats.effect.Resource` while three listed files import `cats.effect.kernel.Resource` (a re-export). Two of the four `ObjectMapper` files import the `com.fasterxml` class and the shown name is the `tools.jackson` one. For `ImmutableList` and `Gen` the right name is shown and the listed files are matched, but ranked below 10.
+
+Reproduce:
+```
+bash scripts/mvn.sh -B -q -pl ursa-batch,ursa-server -am package dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+bash scripts/run-local.sh ca.uwaterloo.ursa.index.BuildIndex --input <corpus40>/corpus --output "$PWD/data/usage-index" --partitions 8
+cp <corpus40>/index/repo_rank.tsv <corpus40>/index/repos.tsv data/usage-index/
+scripts/score-usage.sh data/usage-index --method usages --label corpus-40-repos --output results/usage-score.json
+```
+`BuildIndex` deletes its `--output` directory first, so never point it at an index in use.
