@@ -1,0 +1,102 @@
+package ca.uwaterloo.ursa.server
+
+import ca.uwaterloo.ursa.common.ImportCodec
+import ca.uwaterloo.ursa.common.ImportDecl
+import org.scalatest.funsuite.AnyFunSuite
+
+class UsageFinderSpec extends AnyFunSuite {
+
+  private def exact(name: String, line: Int, local: String = null): ImportDecl =
+    ImportDecl(ImportCodec.exact, name, if (local == null) name.substring(name.lastIndexOf('.') + 1) else local, line, line)
+  private def wild(prefix: String, line: Int): ImportDecl = ImportDecl(ImportCodec.wildcard, prefix, "", line, line)
+  private def pkg(name: String): ImportDecl = ImportDecl(ImportCodec.packageKind, name, "", 1, 1)
+
+  //one file per case, each with the rows the index step would write for it
+  private def file(repo: String, path: String, lines: Seq[String], rows: ImportDecl*): (FixtureDoc, Seq[ImportDecl]) =
+    (FixtureDoc(repo, path, "java", lines.mkString("\n") + "\n"), rows)
+
+  private val files = Seq(
+    //the two same named classes
+    file("r/lib", "a/x/Token.java", Seq("package a.x;", "public class Token {}"), pkg("a.x")),
+    file("r/lib", "b/y/Token.java", Seq("package b.y;", "public class Token {}"), pkg("b.y")),
+    file("r/one", "Direct.java", Seq("package p;", "import a.x.Token;", "// Token in a comment", "class Direct {",
+      "  Token t; Tokens other;", "}"), pkg("p"), exact("a.x.Token", 2)),
+    file("r/two", "Other.java", Seq("package q;", "import b.y.Token;", "class Other { Token t; }"),
+      pkg("q"), exact("b.y.Token", 2)),
+    file("r/two", "Renamed.scala", Seq("import a.x.{Token => Tk}", "class Renamed(t: Tk)"), exact("a.x.Token", 1, "Tk")),
+    file("r/two", "Static.java", Seq("import static a.x.Token.of;", "class Static { Object o = of(1); }"),
+      exact("a.x.Token.of", 1)),
+    file("r/one", "Wild.java", Seq("package p;", "import a.x.*;", "class Wild { Token a; Token b; Token c; Token d; }"),
+      pkg("p"), wild("a.x", 2)),
+    //each of these has a wildcard on a.x and must not be credited
+    file("r/one", "NoName.java", Seq("import a.x.*;", "class NoName { Tokens t; }"), wild("a.x", 1)),
+    file("r/one", "ImportsAnother.java", Seq("import a.x.*;", "import c.z.Token;", "class ImportsAnother { Token t; }"),
+      wild("a.x", 1), exact("c.z.Token", 2)),
+    file("r/one", "Declares.java", Seq("import a.x.*;", "class Declares { static class Token {} Token t; }"), wild("a.x", 1)),
+    file("r/one", "s/Token.java", Seq("package s;", "class Token {}"), pkg("s")),
+    file("r/one", "s/SamePackage.java", Seq("package s;", "import a.x.*;", "class SamePackage { Token t; }"),
+      pkg("s"), wild("a.x", 2)),
+    file("r/one", "TwoWildcards.java", Seq("import a.x.*;", "import b.y.*;", "class TwoWildcards { Token t; }"),
+      wild("a.x", 1), wild("b.y", 2))
+  )
+
+  private val store = {
+    val rows = files.flatMap { case (doc, decls) => decls.map(d => (doc, d)) }
+    IndexStore.load(FixtureIndex.create(FixtureIndex.tempDir(), docs = files.map(_._1), imports = Some(rows)))
+  }
+  private val finder = new UsageFinder(store)
+
+  private def paths(usages: Usages): Set[String] = usages.files.map(_.path).toSet
+
+  test("same named classes in different packages are kept apart") {
+    val first = finder.find("a.x.Token", 50)
+    assert(paths(first) == Set("Direct.java", "Renamed.scala", "Static.java", "Wild.java"))
+    assert(first.totalFiles == 4)
+    assert(first.repos == Seq(("r/one", 2), ("r/two", 2)))
+    assert(first.matches == Seq(NameCount("a.x.Token", 4, 2)))
+
+    val second = finder.find("b.y.Token", 50)
+    assert(paths(second) == Set("Other.java"))
+    assert(second.repos == Seq(("r/two", 1)))
+    assert(second.files.head.lines.map(_.number) == Seq(3))
+  }
+
+  test("a simple name lists every full name but returns the files of one") {
+    val usages = finder.find("Token", 50)
+    assert(usages.name == Some("a.x.Token"))
+    assert(usages.matches.map(m => (m.name, m.files)) ==
+      Seq(("a.x.Token", 4), ("b.y.Token", 1), ("c.z.Token", 1), ("s.Token", 0)))
+    assert(paths(usages) == paths(finder.find("a.x.Token", 50)))
+    assert(usages.totalFiles == 4)
+  }
+
+  test("use lines follow the local name and skip comments, imports and longer words") {
+    val byPath = finder.find("a.x.Token", 50).files.map(f => (f.path, f)).toMap
+    assert(byPath("Direct.java").lines == Seq(UsageLine(5, "  Token t; Tokens other;", Seq((2, 7)))))
+    assert(byPath("Direct.java").importLine == 2 && !byPath("Direct.java").wildcard)
+    assert(byPath("Renamed.scala").lines.map(_.number) == Seq(2))
+    assert(byPath("Static.java").lines.map(_.number) == Seq(2))
+    assert(byPath("Wild.java").wildcard)
+  }
+
+  test("repos take turns in rank order and k cuts the files, not the counts") {
+    val usages = finder.find("a.x.Token", 3)
+    //the fixture ranks neither repo, so repos go by name; Wild has the higher class token count
+    assert(usages.files.map(_.path) == Seq("Wild.java", "Renamed.scala", "Direct.java"))
+    assert(usages.totalFiles == 4)
+  }
+
+  test("an unknown class gives empty lists") {
+    assert(finder.find("Nope", 10) == Usages("Nope", None, Seq.empty, 0, Seq.empty, Seq.empty))
+    assert(finder.find("z.Nope", 10).matches.isEmpty)
+  }
+
+  test("long files are capped and the total is kept") {
+    val long = file("r/one", "Long.java", "import a.x.Token;" +: Seq.fill(25)("Token t;" + "x" * 400),
+      exact("a.x.Token", 1))
+    val dir = FixtureIndex.create(FixtureIndex.tempDir(), docs = Seq(long._1), imports = Some(long._2.map(d => (long._1, d))))
+    val shown = new UsageFinder(IndexStore.load(dir)).find("a.x.Token", 10).files.head
+    assert(shown.totalLines == 25 && shown.lines.size == UsageFinder.maxLinesPerFile)
+    assert(shown.lines.head.text.length == Searcher.maxLineLength)
+  }
+}

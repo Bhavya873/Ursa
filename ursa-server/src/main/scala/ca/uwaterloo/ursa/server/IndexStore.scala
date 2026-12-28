@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets
 import java.util.logging.Logger
 
 import ca.uwaterloo.ursa.common.ContentCodec
+import ca.uwaterloo.ursa.common.ImportCodec
+import ca.uwaterloo.ursa.common.ImportDecl
 import ca.uwaterloo.ursa.common.PostingsCodec
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
@@ -37,7 +39,9 @@ class IndexStore(val dir: File,
                  val related: Map[String, Seq[RelatedTerm]],
                  val licenses: Map[String, String],
                  contentOffsets: Map[Long, (Long, Int)],
-                 compressed: Boolean) {
+                 compressed: Boolean,
+                 //package and import lines by docId, none when the index has no imports.tsv
+                 val imports: Option[Map[Long, Seq[ImportDecl]]] = None) {
 
   def numTerms: Int = postings.size
 
@@ -137,7 +141,8 @@ object IndexStore {
     val offsets = if (compressed) readContentIndex(new File(dir, ContentCodec.idxName)) else readContentOffsets(new File(dir, "content.jsonl"))
     log.info("loaded index " + dir + ": " + postings.size + " terms, " + docs.size + " docs, " +
       repoRank.size + " ranked repos, " + related.size + " related-term entries")
-    new IndexStore(dir, stats, postings, docs, repoRank, related, licenses, offsets, compressed)
+    val imports = readImports(new File(dir, ImportCodec.fileName))
+    new IndexStore(dir, stats, postings, docs, repoRank, related, licenses, offsets, compressed, imports)
   }
 
   private def parseDouble(text: String): Double = {
@@ -222,6 +227,15 @@ object IndexStore {
       val cols = line.split("\t", -1)
       if (cols.length >= 2) Some((cols(0), cols(1))) else None
     }).toMap
+  }
+
+  private def readImports(file: File): Option[Map[Long, Seq[ImportDecl]]] = {
+    if (!file.isFile) {
+      None
+    } else {
+      val rows = readLines(file).flatMap(line => ImportCodec.parseLine(line))
+      Some(rows.groupBy(_._1).map { case (docId, list) => (docId, list.map(_._2)) })
+    }
   }
 
   private def readRelated(file: File): Map[String, Seq[RelatedTerm]] = {
