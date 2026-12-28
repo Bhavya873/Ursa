@@ -17,7 +17,7 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 
 ## Pages
 
-**Search (`/`)**: top bar with wordmark, search field and nav; a line saying what is searched (collection numbers come from `/api/health`) and three example queries; then the result list. Controls above the list: Match (all words / any word) and Language (any / Java / Scala).
+**Search (`/`)**: top bar with wordmark, search field and nav; a line saying what is searched (collection numbers come from `/api/health`) and three example queries; then the result list. Controls above the list: Language (All / Java / Scala), Repository, Path, Match (all words / any word) and, when a filter is set, Clear filters.
 
 **How it works (`/how.html`)**: the pipeline diagram, a stage list, a "try the index format" box (paste code; `POST /api/explain` returns tokens, postings, gaps and encoded bytes), and "Add a file and find it" (the demo overlay, below).
 
@@ -25,7 +25,8 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 
 ## Search behaviour
 
-- URL state: `q`, `lang` (`java` or `scala`) and `mode` (`or`; `and` is the default). Defaults are left out. Each search pushes a history entry, so Back and Forward walk through searches, and a URL can be shared.
+- URL state: `q` and `mode` (`or`; `and` is the default). Defaults are left out. Each search pushes a history entry, so Back and Forward walk through searches, and a URL can be shared.
+- Filters: `lang:`, `repo:` and `path:` live in `q` itself, so the box, the controls and the address cannot differ. A control rewrites the query and the controls follow the box as it is typed. A repeated filter keeps only the last one, as the server does. A link with the older `lang=` parameter is read and rewritten. Repository takes the full `owner/name` (suggestions are the repositories seen in results so far); Path matches any part of a path; neither value can hold a space. Enter or leaving a changed field applies it.
 - Folding of copies: hits with the same snippet are shown as one row (the copy with the shortest path) plus a "N more copies" line listing the others. Hits with an empty or brace-only snippet are never folded.
 - Why this rank: a native `details` per hit showing text match (BM25), repo rank (PageRank), the matched words with their document frequency, and `final = bm25 x (1 + rankWeight x repoRank)`. `rankWeight` is read from `/api/health`.
 - Related terms: for the first two query terms, `GET /api/related` (PMI from the MapReduce job); each is a link that searches for it.
@@ -38,7 +39,8 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 | State | What shows |
 |---|---|
 | Loading | results dimmed, count line says searching |
-| No match | a short note with a hint to use fewer words |
+| No match | a short note, with Try any word where it applies; no related terms |
+| Only filters, no word | a note asking for a word; no count |
 | Error | an `alert` note with a Retry button; earlier results stay on screen |
 | 429 | "Too many requests", with the wait taken from `Retry-After` |
 | Timeout (8 s) | "The server took too long to answer", with Retry |
@@ -53,7 +55,8 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 | `style.css` | tokens, base, top bar, search page, tables and code (all pages) |
 | `how.css`, `benchmarks.css` | page-only rules |
 | `main.js` | search page start, collection line from `/api/health` |
-| `search.js` | URL state, search, states, related terms |
+| `search.js` | history, search, filter controls, states, related terms |
+| `query.js` | the address and the filters in the query text (tested by `query.test.mjs`) |
 | `results.js` | one hit's markup, folding, "Why this rank" |
 | `file.html`, `file.js`, `file-view.js`, `highlight.js`, `match-nav.js` | the full-file page; `file-view.js` builds the lines, `highlight.js` colours them, `match-nav.js` picks the next match (tested by `ursa-server/src/test/js/`, run with `node --test ursa-server/src/test/js/*.mjs`) |
 | `how.js` | index-format explorer, starts the demo |

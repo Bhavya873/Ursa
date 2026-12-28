@@ -40,19 +40,36 @@
 
     <section id="search-area" hidden>
       <h2 class="visually-hidden">Results</h2>
+      <form id="filters" class="filters small" aria-label="Filters">
+        <div class="filter" role="group" aria-label="Language">
+          <span class="filter-name" aria-hidden="true">Language</span>
+          <span class="choices">
+            <button type="button" class="toggle" data-lang="" aria-pressed="true">All</button>
+            <button type="button" class="toggle" data-lang="java" aria-pressed="false">Java</button>
+            <button type="button" class="toggle" data-lang="scala" aria-pressed="false">Scala</button>
+          </span>
+        </div>
+        <label class="filter">
+          <span class="filter-name">Repository</span>
+          <input id="repo" type="text" name="repo" list="repos" placeholder="owner/name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100">
+        </label>
+        <datalist id="repos"></datalist>
+        <label class="filter">
+          <span class="filter-name">Path</span>
+          <input id="path" type="text" name="path" placeholder="any part of it" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100">
+        </label>
+        <div class="filter" role="group" aria-label="Match">
+          <span class="filter-name" aria-hidden="true">Match</span>
+          <span class="choices">
+            <button type="button" class="toggle" data-mode="and" aria-pressed="true">all words</button>
+            <button type="button" class="toggle" data-mode="or" aria-pressed="false">any word</button>
+          </span>
+        </div>
+        <button type="button" id="clear-filters" class="linkish" hidden>Clear filters</button>
+        <button type="submit" class="visually-hidden" tabindex="-1">Apply filters</button>
+      </form>
       <div id="summary" class="summary secondary small">
         <span id="count" role="status"></span>
-        <span class="group" role="group" aria-label="Language">
-          <span aria-hidden="true">Language:</span>
-          <button type="button" class="toggle" data-lang="" aria-pressed="true">All</button>
-          <button type="button" class="toggle" data-lang="java" aria-pressed="false">Java</button>
-          <button type="button" class="toggle" data-lang="scala" aria-pressed="false">Scala</button>
-        </span>
-        <span class="group" role="group" aria-label="Match">
-          <span aria-hidden="true">Match:</span>
-          <button type="button" class="toggle" data-mode="and" aria-pressed="true">all words</button>
-          <button type="button" class="toggle" data-mode="or" aria-pressed="false">any word</button>
-        </span>
         <span id="related" class="related" hidden></span>
       </div>
       <p id="message" class="note" hidden></p>

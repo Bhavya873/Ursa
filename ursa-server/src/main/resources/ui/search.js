@@ -8,6 +8,7 @@
 import { clear, el } from "./dom.js";
 import { cachedHealth, describeError, relatedApi, searchApi, startRequest, wasCancelled } from "./api.js";
 import { foldHits, renderRow } from "./results.js";
+import { normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "./query.js";
 
 const input = document.querySelector("#q");
 const intro = document.querySelector("#intro");
@@ -16,27 +17,16 @@ const countEl = document.querySelector("#count");
 const relatedEl = document.querySelector("#related");
 const message = document.querySelector("#message");
 const list = document.querySelector("#results");
+const filterForm = document.querySelector("#filters");
+const fields = { repo: document.querySelector("#repo"), path: document.querySelector("#path") };
+const clearButton = document.querySelector("#clear-filters");
 
-// What the URL says: query, language ("" = all) and mode ("and" or "or").
-let state = { q: "", lang: "", mode: "and" };
+// What the address says: the query, filters included, and the mode ("and" or "or").
+let state = { q: "", mode: "and" };
 // The count line of the results on screen, so a failed search can put it back.
 let renderedCount = "";
-
-function stateFromSearch(search) {
-  const p = new URLSearchParams(search);
-  const lang = p.get("lang");
-  return { q: (p.get("q") || "").trim(), lang: lang === "java" || lang === "scala" ? lang : "", mode: p.get("mode") === "or" ? "or" : "and" };
-}
-
-// Defaults are left out of the URL.
-function urlFor(s) {
-  const p = new URLSearchParams();
-  if (s.q) p.set("q", s.q);
-  if (s.q && s.lang) p.set("lang", s.lang);
-  if (s.q && s.mode === "or") p.set("mode", "or");
-  const text = p.toString();
-  return "/" + (text ? "?" + text : "");
-}
+// Repositories seen in results, offered as suggestions for the repository filter.
+const seenRepos = new Set();
 
 // Searching pushes a history entry, so back and forward walk through earlier searches.
 function navigate(next) {
@@ -48,8 +38,10 @@ function navigate(next) {
 
 function show(next) {
   state = next;
+  // read before the controls change: the browser drops focus from a control as soon as it is hidden
+  const inResults = area.contains(document.activeElement);
   input.value = next.q;
-  syncToggles();
+  syncControls();
   if (next.q) {
     run();
   } else {
@@ -60,34 +52,84 @@ function show(next) {
     renderedCount = "";
     countEl.textContent = "";
     document.title = "ursa";
+    // removing the only filter of a filters-only search hides the controls; keep the keyboard somewhere
+    if (inResults) input.focus();
     intro.hidden = false;
     area.hidden = true;
   }
 }
 
-function syncToggles() {
+// The controls show what the query in the box says, also while it is being typed.
+function syncControls() {
+  const filters = readFilters(input.value);
   for (const button of document.querySelectorAll("[data-lang]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.lang === state.lang));
+    button.setAttribute("aria-pressed", String(button.dataset.lang === filters.lang));
   }
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode));
   }
+  for (const key in fields) {
+    fields[key].value = filters[key];
+    fields[key].setCustomValidity("");
+  }
+  clearButton.hidden = !(filters.lang || filters.repo || filters.path);
+}
+
+// Searches for q when it differs from the search on screen.
+function apply(q, mode = state.mode) {
+  const next = { q: normaliseQuery(q), mode };
+  if (next.q !== state.q || next.mode !== state.mode) navigate(next);
+}
+
+// Puts what a filter field says into the query. The server splits on spaces, so a value cannot hold one.
+function applyField(key) {
+  const field = fields[key];
+  const value = field.value.trim().replace(new RegExp("^" + key + ":", "i"), "");
+  field.setCustomValidity(/\s/.test(value) ? "A filter cannot contain spaces." : "");
+  if (field.reportValidity()) apply(withFilter(input.value, key, value));
+}
+
+// The control that was used goes away, so focus moves to the first filter.
+function focusFilters() {
+  filterForm.querySelector("button").focus();
+}
+
+function clearFilters() {
+  apply(withoutFilters(input.value));
+  if (state.q) focusFilters();
 }
 
 // ---- events ----
 
 document.querySelector("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  const q = input.value.trim();
+  const q = normaliseQuery(input.value);
   if (q) navigate({ ...state, q });
 });
+input.addEventListener("input", syncControls);
 
+// Enter in a field, or leaving a changed field, applies it.
+for (const key in fields) {
+  fields[key].addEventListener("change", () => applyField(key));
+  fields[key].addEventListener("input", () => fields[key].setCustomValidity(""));
+  // Leaving a refused value behind puts the field back to what the box says. The wait lets
+  // reportValidity keep the focus on the field first, while its message is showing.
+  fields[key].addEventListener("blur", () => setTimeout(() => {
+    if (document.activeElement !== fields[key] && !fields[key].validity.valid) syncControls();
+  }, 0));
+}
+filterForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const key = Object.keys(fields).find((k) => fields[k] === document.activeElement);
+  if (key) applyField(key);
+});
 for (const button of document.querySelectorAll("[data-lang]")) {
-  button.addEventListener("click", () => navigate({ ...state, lang: button.dataset.lang }));
+  button.addEventListener("click", () => apply(withFilter(input.value, "lang", button.dataset.lang)));
 }
 for (const button of document.querySelectorAll("[data-mode]")) {
-  button.addEventListener("click", () => navigate({ ...state, mode: button.dataset.mode }));
+  button.addEventListener("click", () => apply(input.value, button.dataset.mode));
 }
+clearButton.addEventListener("click", clearFilters);
 
 // Links marked data-nav change the state without a page load.
 document.addEventListener("click", (event) => {
@@ -100,7 +142,10 @@ document.addEventListener("click", (event) => {
 window.addEventListener("popstate", () => show(stateFromSearch(location.search)));
 
 export function initSearch() {
-  show(stateFromSearch(location.search));
+  const first = stateFromSearch(location.search);
+  // an older or hand-written address is rewritten to the form the controls produce
+  history.replaceState(null, "", urlFor(first) + location.hash);
+  show(first);
 }
 
 // ---- searching ----
@@ -115,7 +160,7 @@ async function run() {
   countEl.textContent = "Searching…";
   list.classList.add("loading");
   try {
-    const res = await searchApi(s.q, { mode: s.mode, lang: s.lang, k: 10, signal });
+    const res = await searchApi(s.q, { mode: s.mode, k: 10, signal });
     const health = await cachedHealth();
     if (signal.aborted) return;
     list.classList.remove("loading");
@@ -123,20 +168,23 @@ async function run() {
   } catch (err) {
     if (signal.aborted || wasCancelled(err)) return;
     list.classList.remove("loading");
-    countEl.textContent = renderedCount;
+    // a count and related terms belong to results; with none on screen they would describe another search
+    countEl.textContent = list.children.length ? renderedCount : "";
+    if (!list.children.length) relatedEl.hidden = true;
     // earlier results stay on screen, with a short note
-    showMessage(describeError(err) + (list.children.length ? " Showing the previous results." : ""), "Retry", run, true);
+    showMessage(describeError(err) + (list.children.length ? " Showing the previous results." : ""), [["Retry", run]], true);
   }
 }
 
-function showMessage(text, actionLabel, onAction, isError) {
+// actions: [[label, onClick], ...], shown as buttons after the text.
+function showMessage(text, actions, isError) {
   clear(message);
   message.className = isError ? "note error" : "note";
   message.setAttribute("role", isError ? "alert" : "status");
   message.append(text);
-  if (actionLabel) {
-    const action = el("button", { type: "button", class: "linkish", text: actionLabel });
-    action.addEventListener("click", onAction);
+  for (const [label, onClick] of actions) {
+    const action = el("button", { type: "button", class: "linkish", text: label });
+    action.addEventListener("click", onClick);
     message.append(" ", action);
   }
   message.hidden = false;
@@ -145,23 +193,44 @@ function showMessage(text, actionLabel, onAction, isError) {
 function render(res, signal, rankWeight) {
   message.hidden = true;
   clear(list);
-  renderedCount = res.total.toLocaleString("en-US") + (res.total === 1 ? " file" : " files") + " · " + Math.round(res.tookMs) + " ms";
+  // a query of filters alone has nothing to search for, so there is no count to show
+  renderedCount = res.terms.length
+    ? res.total.toLocaleString("en-US") + (res.total === 1 ? " file" : " files") + " · " + Math.round(res.tookMs) + " ms"
+    : "";
   countEl.textContent = renderedCount;
   for (const row of foldHits(res.hits)) {
     list.append(renderRow(row, res.termStats, rankWeight, state.q));
   }
-  if (res.hits.length === 0) showEmpty();
-  loadRelated(res, signal);
+  suggestRepos(res.hits);
+  if (res.hits.length === 0) showEmpty(res.terms);
+  // with nothing found, a related term under the same filters would mostly lead nowhere
+  if (res.hits.length) loadRelated(res, signal);
+  else relatedEl.hidden = true;
 }
 
-function showEmpty() {
-  if (state.mode === "and") {
-    showMessage("No files match all words.", "Try any word", () => navigate({ ...state, mode: "or" }), false);
-  } else if (state.lang) {
-    showMessage("No " + (state.lang === "java" ? "Java" : "Scala") + " files match.", "All languages", () => navigate({ ...state, lang: "" }), false);
-  } else {
-    showMessage("No files match.", "", null, false);
+function suggestRepos(hits) {
+  for (const hit of hits) seenRepos.add(hit.repo);
+  document.querySelector("#repos").replaceChildren(...[...seenRepos].sort().map((repo) => el("option", { value: repo })));
+}
+
+function showEmpty(terms) {
+  if (!terms.length) {
+    showMessage("Add a word to search for. Filters only narrow a search.", [], false);
+    return;
   }
+  const filters = readFilters(state.q);
+  const filtered = Boolean(filters.lang || filters.repo || filters.path);
+  // Clear filters is in the filter row just above, so it is not repeated here
+  const actions = [];
+  if (state.mode === "and" && terms.length > 1) {
+    actions.push(["Try any word", () => {
+      apply(state.q, "or");
+      focusFilters();
+    }]);
+  }
+  let text = filtered ? "No files match with these filters." : terms.length > 1 && state.mode === "and" ? "No files match all words." : "No files match.";
+  if (filters.repo && !filters.repo.includes("/")) text += " Repository takes the full owner/name.";
+  showMessage(text, actions, false);
 }
 
 // ---- related terms ----
@@ -185,7 +254,9 @@ async function loadRelated(res, signal) {
   if (top.length === 0) return;
   relatedEl.append("Related:");
   for (const [term] of top) {
-    relatedEl.append(el("a", { href: urlFor({ ...state, q: term }), "data-nav": "", text: term }));
+    // a related term replaces the words and keeps the filters
+    const q = Object.entries(readFilters(state.q)).reduce((text, [key, value]) => withFilter(text, key, value), term);
+    relatedEl.append(el("a", { href: urlFor({ ...state, q }), "data-nav": "", text: term }));
   }
   relatedEl.hidden = false;
 }
