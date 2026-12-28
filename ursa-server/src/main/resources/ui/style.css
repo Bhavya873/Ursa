@@ -278,7 +278,8 @@ a.hit-path:hover { text-decoration: underline; }
 #title.mono { font-family: var(--font-mono); }
 .others { margin-top: var(--s2); }
 .others a { font-family: var(--font-mono); overflow-wrap: anywhere; }
-#message:empty { display: none; }
+/* takes no space, but stays in the accessibility tree so the next message is announced */
+#message:empty { padding: 0; }
 /* meta and the one button stay top right whatever the length of the path; the button keeps its width when its label changes */
 .usage-actions { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--s3); }
 @media (min-width: 40.01rem) {

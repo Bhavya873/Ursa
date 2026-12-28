@@ -156,12 +156,12 @@ function show(data) {
 }
 
 async function load(retried) {
+  // the Retry button is about to go, so focus moves to the heading instead of dropping to the page
+  if (retried) title.focus();
   failure.replaceChildren();
   message.textContent = "Finding files that import " + cls + "…";
   try {
     show(await usagesApi(cls));
-    // the Retry button is gone, so focus moves to the top of the answer
-    if (retried) title.focus();
   } catch (err) {
     const { text, retry } = failureText(err, cls);
     // what was typed is not a class, so it does not stay as the heading

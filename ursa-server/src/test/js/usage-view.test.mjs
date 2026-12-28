@@ -25,6 +25,11 @@ test("the first use line is the first marked line of the example, else the impor
   assert.equal(firstUseLine({ importLine: 3, example: null }), 3);
 });
 
+test("a cut example line with no marks is still the line linked", () => {
+  const example = { complete: false, lines: [line(40, "x".repeat(300))] };
+  assert.equal(firstUseLine({ importLine: 3, example }), 40);
+});
+
 test("counts are worded for one and many", () => {
   assert.equal(countText(1, 1), "Imported by 1 file in 1 repository.");
   assert.equal(countText(1234, 8), "Imported by 1,234 files in 8 repositories.");

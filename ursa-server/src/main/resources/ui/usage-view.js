@@ -22,7 +22,8 @@ export function copyText(lines) {
 }
 
 export function firstUseLine(file) {
-  const used = file.example && file.example.lines.find((l) => l.matches.length);
+  // a line cut before the class name has no marks but is still the line shown
+  const used = file.example && (file.example.lines.find((l) => l.matches.length) || file.example.lines[0]);
   return used ? used.line : file.importLine;
 }
 
