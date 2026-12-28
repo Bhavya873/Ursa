@@ -272,6 +272,27 @@ a.hit-path:hover { text-decoration: underline; }
 .copies a { margin-left: var(--s1); }
 .copies a { font-family: var(--font-mono); }
 
+/* ---- class usage page ---- */
+.usage-head { padding-bottom: var(--s4); }
+.usage-head h1 { overflow-wrap: anywhere; }
+#title.mono { font-family: var(--font-mono); }
+.others { margin-top: var(--s2); }
+.others a { font-family: var(--font-mono); overflow-wrap: anywhere; }
+#message:empty { display: none; }
+/* meta and the one button stay top right whatever the length of the path; the button keeps its width when its label changes */
+.usage-actions { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--s3); }
+@media (min-width: 40.01rem) {
+  #files .hit-head { flex-wrap: nowrap; align-items: flex-start; }
+}
+.copy { min-width: 5rem; min-height: 32px; padding: 0 var(--s3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); font-weight: 500; cursor: pointer; }
+.copy:hover { border-color: var(--muted); background: var(--code-bg); }
+.hit-note { margin-top: var(--s2); color: var(--secondary); font-size: 13px; }
+
+@media (max-width: 40rem) {
+  .usage-actions { flex-basis: 100%; }
+  .usage-actions .hit-meta { flex-basis: auto; }
+}
+
 /* ---- tables and code (reused by later pages) ---- */
 pre.code {
   margin: 0;

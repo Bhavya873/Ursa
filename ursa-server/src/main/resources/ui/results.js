@@ -46,7 +46,7 @@ function renderSnippet(hit, q) {
   return pre;
 }
 
-function pathParts(hit) {
+export function pathParts(hit) {
   const slash = hit.path.lastIndexOf("/");
   const dir = slash >= 0 ? hit.path.substring(0, slash + 1) : "";
   return [

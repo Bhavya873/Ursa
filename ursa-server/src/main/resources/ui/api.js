@@ -62,7 +62,7 @@ export function describeError(err) {
   if (err.status === 429) {
     return "Too many requests. Try again in about " + (err.retryAfter || "60") + " seconds.";
   }
-  if (err.status === "timeout") return "The server took too long to answer.";
+  if (err.status === "timeout" || err.status === 503) return "The server took too long to answer.";
   if (err.status === 400) return "That request was not accepted. Try different words.";
   if (err.status === 413) return "That is more than the server accepts. Use a shorter input.";
   return "Could not reach the server.";
@@ -114,4 +114,8 @@ export function explainApi(text, signal) {
 
 export function fileApi(repo, path, q) {
   return request("/api/file?" + new URLSearchParams({ repo, path, q }).toString());
+}
+
+export function usagesApi(cls) {
+  return request("/api/usages?" + new URLSearchParams({ class: cls, k: 10 }).toString());
 }
