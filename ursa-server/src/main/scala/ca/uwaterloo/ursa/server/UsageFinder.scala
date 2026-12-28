@@ -154,24 +154,19 @@ class UsageFinder(store: IndexStore) {
     word.findFirstIn(text).isDefined && !code.exists(line => declaration.findFirstIn(line).isDefined)
   }
 
-  //code before tests, and in each group one file per repo in turn
+  //one file per repo in turn: each repo offers its code before its tests, and a turn lists code before tests
   private def order(credits: Seq[Credit], simple: String): Seq[Credit] = {
     val counts: Map[Long, Int] = Tokenizer.tokenize(simple).lastOption.map(token => store.lookup(token).toMap).getOrElse(Map.empty)
     //bm25 of the class token alone, so idf is left at 1: short files that use the class a lot score high
     val scores: Map[Long, Double] = credits.map { c =>
       (c.docId, Bm25.score(counts.getOrElse(c.docId, 0), store.docs(c.docId).tokenLen, store.stats.avgDocLen, 1.0))
     }.toMap
-    val (tests, code) = credits.partition(c => UsageFinder.isTest(store.docs(c.docId).path))
-    takeTurns(code, scores) ++ takeTurns(tests, scores)
-  }
-
-  //every repo's best file, then every repo's second and so on; a turn goes by score, repo rank, repo name
-  private def takeTurns(credits: Seq[Credit], scores: Map[Long, Double]): Seq[Credit] = {
+    def isTest(c: Credit): Boolean = UsageFinder.isTest(store.docs(c.docId).path)
     val byRepo = credits.groupBy(c => store.docs(c.docId).repo).values.toSeq
-      .map(_.sortBy(c => (-scores(c.docId), store.docs(c.docId).path)))
+      .map(_.sortBy(c => (isTest(c), -scores(c.docId), store.docs(c.docId).path)))
     byRepo.flatMap(_.zipWithIndex).sortBy { case (c, turn) =>
       val doc = store.docs(c.docId)
-      (turn, -scores(c.docId), -store.rankOf(doc.repo), doc.repo, doc.path)
+      (turn, isTest(c), -scores(c.docId), -store.rankOf(doc.repo), doc.repo, doc.path)
     }.map(_._1)
   }
 

@@ -117,7 +117,7 @@ class UsageFinderSpec extends AnyFunSuite {
     assert(ordered(found).map(_._2) == Seq("B.java", "A.java"))
   }
 
-  test("repos alternate before any repo repeats, for code and then for tests") {
+  test("repos alternate before any repo repeats, and each offers its code first") {
     val found = finderFor(
       user("r/one", "A.java", "Token a; Token b; Token c;"),
       user("r/one", "B.java", "Token a; Token b;"),
@@ -125,7 +125,7 @@ class UsageFinderSpec extends AnyFunSuite {
       user("r/one", "ATest.java", "Token a; Token b; Token c;"),
       user("r/one", "BTest.java", "Token a; Token b;"),
       user("r/two", "CTest.java", "Token a;", filler, filler))
-    assert(ordered(found).map(_._2) == Seq("A.java", "C.java", "B.java", "ATest.java", "CTest.java", "BTest.java"))
+    assert(ordered(found).map(_._2) == Seq("A.java", "C.java", "B.java", "CTest.java", "ATest.java", "BTest.java"))
   }
 
   test("a class used only in tests still returns files, and tests only keeps the totals") {
