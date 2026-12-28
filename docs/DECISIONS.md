@@ -35,3 +35,8 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Alternatives:** keep the tabbed explorer; keep the walkthrough.
 - **Reason:** the user found the previous UI looked machine-generated: a centred hero, boxed controls, stat-card grids, raw counter names and a modal with animation. A dense, left-aligned layout with plain tables reads as a developer tool and is easier to scan.
 - **Results-file renames:** `compression-synthetic.json`, `build-synthetic.json` and `importgraph-stats-fixture.json` (the first two were `compression.json` and `build.json`). Packaging copied synthetic files over the real pilot ones of the same name, so the names now say what the data is, and the Benchmarks page labels them.
+
+## 2026-12-28: usage question set (`eval/usage-questions`)
+- **Choice:** 20 "how do people use X?" questions, each with 3 to 5 files from at least 2 of the indexed repos. `scripts/score-usage.sh <index-dir>` searches the class name alone (and mode, rank weight 1.0) and prints, per question and in total, hits in the top 10, the share of listed files found and the mean reciprocal rank.
+- **How answers were chosen:** by scanning the indexed file text for imports and calls, then reading each file. Search results were not used, so the set does not simply confirm the current ranking. The set was fixed before the first scoring run; change it later only to correct a factual error.
+- **What the score means:** the lists are not every good answer, so a good file that is not listed earns nothing. Use the score to compare versions of search, not as an absolute measure of quality.
