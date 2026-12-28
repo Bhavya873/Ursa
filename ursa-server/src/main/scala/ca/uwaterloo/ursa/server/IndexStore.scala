@@ -58,6 +58,11 @@ class IndexStore(val dir: File,
 
   def doc(docId: Long): Option[DocInfo] = docs.get(docId)
 
+  //built on the first file page, (repo, path) is stable across index rebuilds while docIds need not be
+  private lazy val docsByKey: Map[(String, String), DocInfo] = docs.values.map(d => ((d.repo, d.path), d)).toMap
+
+  def findDoc(repo: String, path: String): Option[DocInfo] = docsByKey.get((repo, path))
+
   def rankOf(repo: String): Double = repoRank.getOrElse(repo, 0.0)
 
   def licenseOf(repo: String): Option[String] = licenses.get(repo)

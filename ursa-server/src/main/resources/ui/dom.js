@@ -24,3 +24,43 @@ export function formatMs(ms) {
 export function plural(count, word) {
   return count + " " + word + (count === 1 ? "" : "s");
 }
+
+// Appends text to node as text nodes, with the [start, end] ranges wrapped in <mark>.
+export function appendMarked(node, text, matches) {
+  let position = 0;
+  for (const [start, end] of matches) {
+    if (start > position) node.append(text.substring(position, start));
+    node.append(el("mark", { text: text.substring(start, end) }));
+    position = end;
+  }
+  node.append(text.substring(position));
+  return node;
+}
+
+// The address of the full-file page; q highlights matches, line scrolls to a line.
+export function fileUrl(hit, q, line) {
+  const p = new URLSearchParams({ repo: hit.repo, path: hit.path });
+  if (q) p.set("q", q);
+  return "/file.html?" + p.toString() + (line ? "#L" + line : "");
+}
+
+export function githubUrl(hit) {
+  const repoLooksRight = /^[\w.-]+\/[\w.-]+$/.test(hit.repo);
+  if (hit.demo || !repoLooksRight) return null;
+  const path = hit.path.split("/").map(encodeURIComponent).join("/");
+  return "https://github.com/" + hit.repo + "/blob/HEAD/" + path;
+}
+
+// "/" focuses the search field unless focus is already in a text field.
+export function focusSearchOnSlash() {
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+    if (typing) return;
+    event.preventDefault();
+    const input = document.querySelector("#q");
+    input.focus();
+    input.select();
+  });
+}

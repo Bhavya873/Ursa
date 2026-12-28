@@ -79,6 +79,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     (method, path) match {
       case ("GET", "/api/health") => sendJson(exchange, 200, health())
       case ("GET", "/api/search") => sendJson(exchange, 200, withTimeout(() => search(params)))
+      case ("GET", "/api/file") => sendJson(exchange, 200, withTimeout(() => file(params)))
       case ("GET", "/api/related") => sendJson(exchange, 200, related(params))
       case ("GET", "/api/results") => sendJson(exchange, 200, withTimeout(() => results()))
       case ("POST", "/api/explain") =>
@@ -89,7 +90,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
         sendJson(exchange, 200, Map("enabled" -> true, "overlayDocs" -> overlay.size, "max" -> overlay.max))
       case (_, "/api/demo/add" | "/api/demo/status") if config.demoOverlay =>
         throw new BadRequest("method not allowed", 405)
-      case (_, "/api/health" | "/api/search" | "/api/related" | "/api/results" | "/api/explain") =>
+      case (_, "/api/health" | "/api/search" | "/api/file" | "/api/related" | "/api/results" | "/api/explain") =>
         throw new BadRequest("method not allowed", 405)
       case _ => throw new BadRequest("not found", 404)
     }
@@ -145,6 +146,36 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "termStats" -> result.termStats.map { case (t, df) => Map("term" -> t, "df" -> df) },
       "tookMs" -> tookMs,
       "hits" -> result.hits.map(hitJson)
+    )
+  }
+
+  //the whole text of one indexed file, with the matches of the optional query q
+  private def file(params: Map[String, String]): Map[String, Any] = {
+    val repo = params.getOrElse("repo", "")
+    val path = params.getOrElse("path", "")
+    val q = params.getOrElse("q", "").trim
+    if (repo.isEmpty || path.isEmpty) throw new BadRequest("missing query parameter repo or path")
+    if (q.length > 500) throw new BadRequest("query too long")
+    //only files named in the index can be read, the parameters are never used as a file system path
+    val demoDoc = overlay.snapshot.docs.find(d => d.info.repo == repo && d.info.path == path)
+    val (doc, text) = demoDoc match {
+      case Some(d) => (d.info, d.text)
+      case None =>
+        val info = store.findDoc(repo, path).getOrElse(throw new BadRequest("file not found", 404))
+        (info, store.content(info.docId).getOrElse(throw new BadRequest("file text not available", 404)))
+    }
+    val lines = Searcher.fileLines(text, Searcher.parseQuery(q).terms.toSet)
+    Map(
+      "repo" -> doc.repo,
+      "path" -> doc.path,
+      "lang" -> doc.lang,
+      "license" -> (if (demoDoc.isDefined) Some(DemoOverlay.license) else store.licenseOf(doc.repo)),
+      "demo" -> demoDoc.isDefined,
+      "lines" -> lines.map(_._1),
+      //[line number, [[start, end], ...]] for the lines that match
+      "matches" -> lines.zipWithIndex.collect { case ((_, m), i) if m.nonEmpty =>
+        Seq(i + 1, m.map { case (s, e) => Seq(s, e) })
+      }
     )
   }
 

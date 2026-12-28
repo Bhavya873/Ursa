@@ -1,6 +1,6 @@
 # Ursa UI
 
-Plain HTML, CSS and JavaScript served by the Scala server from `ursa-server/src/main/resources/ui/`. Three pages: Search, How it works, Benchmarks.
+Plain HTML, CSS and JavaScript served by the Scala server from `ursa-server/src/main/resources/ui/`. Three pages in the top bar (Search, How it works, Benchmarks) and a full-file page opened from a hit.
 
 ## Goal
 
@@ -29,7 +29,9 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 - Folding of copies: hits with the same snippet are shown as one row (the copy with the shortest path) plus a "N more copies" line listing the others. Hits with an empty or brace-only snippet are never folded.
 - Why this rank: a native `details` per hit showing text match (BM25), repo rank (PageRank), the matched words with their document frequency, and `final = bm25 x (1 + rankWeight x repoRank)`. `rankWeight` is read from `/api/health`.
 - Related terms: for the first two query terms, `GET /api/related` (PMI from the MapReduce job); each is a link that searches for it.
-- Snippets mark the matching words; each hit links to the file on GitHub (new tab, `rel="noopener noreferrer"`); demo hits show a label instead.
+- Snippets mark the matching words; a hit's path opens the file page and a snippet line number opens it at that line; a separate GitHub link opens in a new tab (`rel="noopener noreferrer"`), except on demo hits.
+
+**File (`/file.html?repo=&path=&q=#L12`)**: the whole indexed file from `GET /api/file`, with line numbers that link to their line (`#L12`) and the words of `q` marked. Lines are added in batches so the page stays responsive. A file that is not in the index gets a short note.
 
 ## States
 
@@ -53,6 +55,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 | `main.js` | search page start, collection line from `/api/health` |
 | `search.js` | URL state, search, states, related terms |
 | `results.js` | one hit's markup, folding, "Why this rank" |
+| `file.html`, `file.js`, `file-view.js` | the full-file page; `file-view.js` builds the lines (tested by `ursa-server/src/test/js/`, run with `node --test ursa-server/src/test/js/*.mjs`) |
 | `how.js` | index-format explorer, starts the demo |
 | `demo.js` | add a file and find it |
 | `benchmarks.js` | draws the Benchmarks sections |
@@ -62,7 +65,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 
 - Flat file names only (`[A-Za-z0-9_.-]+`; html, css, js, svg).
 - CSP: `default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:`. No inline scripts or styles, no CDNs, no framework. The DOM is built with `createElement` and `textContent`, never `innerHTML` with data.
-- Endpoints used: `GET /api/search`, `GET /api/related`, `GET /api/health`, `GET /api/results`, `POST /api/explain`, `POST /api/demo/add`, `GET /api/demo/status`. See `docs/server.md`.
+- Endpoints used: `GET /api/search`, `GET /api/file`, `GET /api/related`, `GET /api/health`, `GET /api/results`, `POST /api/explain`, `POST /api/demo/add`, `GET /api/demo/status`. See `docs/server.md`.
 
 ## Honesty rules
 

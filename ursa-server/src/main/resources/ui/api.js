@@ -112,3 +112,7 @@ export function explainApi(text, signal) {
     signal
   });
 }
+
+export function fileApi(repo, path, q) {
+  return request("/api/file?" + new URLSearchParams({ repo, path, q }).toString());
+}
