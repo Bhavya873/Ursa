@@ -28,6 +28,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
   private val log = Logger.getLogger(getClass.getName)
   private val overlay = new DemoOverlay(Searcher.nextFreeDocId(store))
   private val searcher = new Searcher(store, config.rankWeight, overlay)
+  private lazy val usageFinder = new UsageFinder(store)
   private val limiter = new RateLimiter(config.ratePerMinute)
   private val workers = Executors.newFixedThreadPool(4)
   private var server: HttpServer = _
@@ -79,6 +80,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     (method, path) match {
       case ("GET", "/api/health") => sendJson(exchange, 200, health())
       case ("GET", "/api/search") => sendJson(exchange, 200, withTimeout(() => search(params)))
+      case ("GET", "/api/usages") => sendJson(exchange, 200, withTimeout(() => usages(params)))
       case ("GET", "/api/file") => sendJson(exchange, 200, withTimeout(() => file(params)))
       case ("GET", "/api/related") => sendJson(exchange, 200, related(params))
       case ("GET", "/api/results") => sendJson(exchange, 200, withTimeout(() => results()))
@@ -90,7 +92,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
         sendJson(exchange, 200, Map("enabled" -> true, "overlayDocs" -> overlay.size, "max" -> overlay.max))
       case (_, "/api/demo/add" | "/api/demo/status") if config.demoOverlay =>
         throw new BadRequest("method not allowed", 405)
-      case (_, "/api/health" | "/api/search" | "/api/file" | "/api/related" | "/api/results" | "/api/explain") =>
+      case (_, "/api/health" | "/api/search" | "/api/usages" | "/api/file" | "/api/related" | "/api/results" | "/api/explain") =>
         throw new BadRequest("method not allowed", 405)
       case _ => throw new BadRequest("not found", 404)
     }
@@ -146,6 +148,32 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "termStats" -> result.termStats.map { case (t, df) => Map("term" -> t, "df" -> df) },
       "tookMs" -> tookMs,
       "hits" -> result.hits.map(hitJson)
+    )
+  }
+
+  //who imports a class and the lines that use it
+  private def usages(params: Map[String, String]): Map[String, Any] = {
+    val cls = params.getOrElse("class", "").trim
+    if (cls.isEmpty) throw new BadRequest("missing query parameter class")
+    if (cls.length > UsageFinder.maxNameLength) throw new BadRequest("class name too long")
+    if (!UsageFinder.isValidName(cls)) throw new BadRequest("class must be a name like Splitter or com.google.common.base.Splitter")
+    if (!usageFinder.available) {
+      throw new BadRequest("this index has no import data, rebuild it with the current BuildIndex", 404)
+    }
+    val k = params.get("k").flatMap(v => scala.util.Try(v.toInt).toOption).getOrElse(10)
+    val result = usageFinder.find(cls, math.min(math.max(k, 1), config.maxK))
+    Map(
+      "class" -> result.cls,
+      "name" -> result.name,
+      "matches" -> result.matches.map(m => Map("name" -> m.name, "files" -> m.files, "repos" -> m.repos)),
+      "totalFiles" -> result.totalFiles,
+      "repos" -> result.repos.map { case (repo, files) => Map("repo" -> repo, "files" -> files) },
+      "files" -> result.files.map(f => Map(
+        "repo" -> f.repo, "path" -> f.path, "lang" -> f.lang, "license" -> f.license,
+        "importLine" -> f.importLine, "wildcard" -> f.wildcard, "totalLines" -> f.totalLines,
+        "lines" -> f.lines.map(l => Map("line" -> l.number, "text" -> l.text,
+          "matches" -> l.matches.map { case (s, e) => Seq(s, e) }))
+      ))
     )
   }
 

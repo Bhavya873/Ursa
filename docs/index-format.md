@@ -16,6 +16,7 @@ Corpus stats (`filesSeen`, `filesDropped.otherExtension`) from runs on source-on
 | `docs.tsv` | one line per document in docId order: `docId<TAB>repo<TAB>path<TAB>lang<TAB>tokenLen` |
 | `content.bin` | the text of each document as its own gzip member (UTF-8), members concatenated in docId order |
 | `content.idx` | TSV, one line per document: `docId<TAB>offset<TAB>length`, the byte range of its member in `content.bin` |
+| `imports.tsv` | package and import lines, in docId order: `docId<TAB>kind<TAB>name<TAB>localName<TAB>startLine<TAB>endLine` (`ImportCodec`). `kind` is `exact` (`name` is the imported name, `localName` what the file calls it), `wildcard` (`name` is the prefix), `package` or `excluded` (`localName` is a class hidden or renamed in the list whose wildcard has prefix `name` and the same start line). A leading `_root_.` is dropped. Optional for the server: without it `/api/usages` answers 404 |
 | `stats.json` | `{"numDocs":..,"totalTokens":..,"avgDocLen":..,"numTerms":..,"generation":1}` |
 | `build-metrics.json` | strategy, build seconds, memory proxies (not part of the server contract) |
 

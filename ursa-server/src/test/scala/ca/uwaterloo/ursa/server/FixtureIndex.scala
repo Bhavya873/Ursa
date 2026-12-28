@@ -6,6 +6,8 @@ import java.nio.file.Files
 
 import ca.uwaterloo.ursa.common.ContentCodec
 import ca.uwaterloo.ursa.common.DocKey
+import ca.uwaterloo.ursa.common.ImportCodec
+import ca.uwaterloo.ursa.common.ImportDecl
 import ca.uwaterloo.ursa.common.PostingsCodec
 import ca.uwaterloo.ursa.common.Tokenizer
 import org.apache.hadoop.conf.Configuration
@@ -38,8 +40,12 @@ object FixtureIndex {
   val licenses: Map[String, String] = Map("apache/commons" -> "Apache-2.0", "scala/lib" -> "Apache-2.0", "mit/tools" -> "MIT")
 
   //compressContent false writes the older content.jsonl layout, true writes content.bin and content.idx
-  def create(dir: File, withOptional: Boolean = true, compressContent: Boolean = true): File = {
+  //imports None writes no imports.tsv, like an index built before import data
+  def create(dir: File, withOptional: Boolean = true, compressContent: Boolean = true,
+             docs: Seq[FixtureDoc] = docs, imports: Option[Seq[(FixtureDoc, ImportDecl)]] = None): File = {
     dir.mkdirs()
+    imports.foreach(rows => write(new File(dir, ImportCodec.fileName),
+      rows.map { case (d, decl) => ImportCodec.line(d.docId, decl) + "\n" }.mkString))
     val tokenized = docs.map(d => (d, Tokenizer.tokenize(d.content)))
     //term -> postings sorted by docId
     val byTerm = tokenized.flatMap { case (d, tokens) =>
@@ -52,7 +58,7 @@ object FixtureIndex {
     }
     write(new File(dir, "docs.tsv"), docLines.mkString("\n") + "\n")
     if (compressContent) {
-      writeCompressedContent(dir)
+      writeCompressedContent(dir, docs)
     } else {
       val contentLines = docs.map(d => "{\"docId\":" + d.docId + ",\"content\":" + Json.quote(d.content) + "}")
       write(new File(dir, "content.jsonl"), contentLines.mkString("\n") + "\n")
@@ -75,7 +81,7 @@ object FixtureIndex {
   }
 
   //one gzip member per document, the same layout as the batch job
-  private def writeCompressedContent(dir: File): Unit = {
+  private def writeCompressedContent(dir: File, docs: Seq[FixtureDoc]): Unit = {
     val members = docs.map(d => (d.docId, ContentCodec.compress(d.content)))
     val offsets = members.scanLeft(0L)((offset, member) => offset + member._2.length)
     Files.write(new File(dir, ContentCodec.binName).toPath, members.flatMap(_._2).toArray)

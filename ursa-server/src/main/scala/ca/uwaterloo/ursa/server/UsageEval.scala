@@ -8,13 +8,16 @@ import java.util.logging.Logger
 
 import org.rogach.scallop.ScallopConf
 
-//scores search results against the "how do people use X?" question set
+//scores search or usages results against the "how do people use X?" question set
 //run: java -cp ursa-server/target/ursa-server-1.0.jar ca.uwaterloo.ursa.server.UsageEval --index <dir>
 object UsageEval {
 
   val log: Logger = Logger.getLogger(getClass.getName)
 
   val questionCount = 20
+
+  val searchMethod = "search"
+  val usagesMethod = "usages"
 
   case class Answer(repo: String, path: String, why: String)
 
@@ -25,12 +28,19 @@ object UsageEval {
 
   case class Totals(hit: Int, meanShare: Double, meanReciprocalRank: Double)
 
+  //name is the full class name usages chose, none for search or an unknown class
+  case class Row(question: Question, score: Score, name: Option[String])
+
   class Conf(args: Seq[String]) extends ScallopConf(args) {
-    mainOptions = Seq(index, questions, k)
+    mainOptions = Seq(index, questions, k, method, output, label)
     val index = opt[String](descr = "index directory", required = true)
     val questions = opt[String](descr = "question set json", required = false,
       default = Some("eval/usage-questions/questions.json"))
     val k = opt[Int](descr = "results looked at per question", required = false, default = Some(10))
+    val method = opt[String](descr = "search or usages", required = false, default = Some(searchMethod),
+      validate = value => value == searchMethod || value == usagesMethod)
+    val output = opt[String](descr = "also save the score as json in this file", required = false)
+    val label = opt[String](descr = "name of the index, saved in the json", required = false, default = Some(""))
     verify()
   }
 
@@ -39,18 +49,31 @@ object UsageEval {
     log.info("Index: " + args.index())
     log.info("Questions: " + args.questions())
     log.info("K: " + args.k())
+    log.info("Method: " + args.method())
+    log.info("Output: " + args.output.toOption.getOrElse("none"))
+    log.info("Label: " + args.label())
 
-    run(new File(args.index()), new File(args.questions()), args.k(), questionCount) match {
+    runRows(new File(args.index()), new File(args.questions()), args.k(), questionCount, args.method()) match {
       case Left(problems) =>
         problems.foreach(p => System.err.println(p))
         sys.exit(1)
-      case Right(results) => System.out.println(report(results, args.k()))
+      case Right(rows) =>
+        System.out.println(report(rows.map(r => (r.question, r.score)), args.k()))
+        args.output.toOption.foreach(path => {
+          val json = toJson(rows, args.label(), args.method(), args.k())
+          Files.write(new File(path).toPath, (json + "\n").getBytes(StandardCharsets.UTF_8))
+        })
     }
   }
 
   //Left holds every problem of the question set, nothing is scored until there are none
   def run(indexDir: File, questionsFile: File, k: Int,
           expectedCount: Int): Either[Seq[String], Seq[(Question, Score)]] = {
+    runRows(indexDir, questionsFile, k, expectedCount, searchMethod).right.map(_.map(r => (r.question, r.score)))
+  }
+
+  def runRows(indexDir: File, questionsFile: File, k: Int, expectedCount: Int,
+              method: String): Either[Seq[String], Seq[Row]] = {
     val questions = try {
       loadQuestions(questionsFile)
     } catch {
@@ -60,14 +83,42 @@ object UsageEval {
     val problems = validate(store, questions, expectedCount)
     if (problems.nonEmpty) {
       Left(problems)
+    } else if (method == usagesMethod && store.imports.isEmpty) {
+      Left(Seq("the index in " + indexDir + " has no import data"))
     } else {
       val searcher = new Searcher(store, 1.0)
+      val finder = new UsageFinder(store)
       Right(questions.map(q => {
-        //the class name alone, in and mode, as the website searches by default
-        val ranked = searcher.search(q.cls, k, "and", None).hits.map(h => (h.repo, h.path))
-        (q, score(ranked, q.answers.map(a => (a.repo, a.path)).toSet, k))
+        val (ranked, name) = if (method == usagesMethod) {
+          val usages = finder.find(q.cls, k)
+          (usages.files.map(f => (f.repo, f.path)), usages.name)
+        } else {
+          //the class name alone, in and mode, as the website searches by default
+          (searcher.search(q.cls, k, "and", None).hits.map(h => (h.repo, h.path)), None)
+        }
+        Row(q, score(ranked, q.answers.map(a => (a.repo, a.path)).toSet, k), name)
       }))
     }
+  }
+
+  def toJson(rows: Seq[Row], label: String, method: String, k: Int): String = {
+    val t = totals(rows.map(_.score))
+    Json.write(Map(
+      "label" -> label,
+      "method" -> method,
+      "k" -> k,
+      "questionsWithHit" -> t.hit,
+      "meanShare" -> t.meanShare,
+      "meanReciprocalRank" -> t.meanReciprocalRank,
+      "questions" -> rows.map(r => Map(
+        "id" -> r.question.id,
+        "class" -> r.question.cls,
+        "name" -> r.name,
+        "found" -> r.score.found,
+        "expected" -> r.score.expected,
+        "firstRank" -> r.score.firstRank
+      ))
+    ))
   }
 
   def loadQuestions(file: File): Seq[Question] = {

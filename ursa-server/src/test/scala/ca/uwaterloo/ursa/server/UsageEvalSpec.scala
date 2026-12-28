@@ -4,6 +4,8 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
+import ca.uwaterloo.ursa.common.ImportCodec
+import ca.uwaterloo.ursa.common.ImportDecl
 import org.scalatest.funsuite.AnyFunSuite
 
 class UsageEvalSpec extends AnyFunSuite {
@@ -52,6 +54,24 @@ class UsageEvalSpec extends AnyFunSuite {
     val results = UsageEval.run(index, questionsFile(json), 10, 2).right.get
     assert(results.map(_._2) == Seq(UsageEval.Score(1, 1, Some(1)), UsageEval.Score(2, 2, Some(1))))
     assert(UsageEval.report(results, 10).contains("questions with a hit in the top 10: 2 of 2"))
+  }
+
+  test("usages scores the files that import the class and saves the chosen name") {
+    val parserDoc = FixtureIndex.docs.find(_.path == "tools/Parser.java").get
+    val withImports = FixtureIndex.create(FixtureIndex.tempDir(),
+      imports = Some(Seq((parserDoc, ImportDecl(ImportCodec.exact, "x.Token", "Token", 1, 1)))))
+    val json = "[" + question(1, "Token", parser, lexer) + "]"
+    val rows = UsageEval.runRows(withImports, questionsFile(json), 10, 1, UsageEval.usagesMethod).right.get
+    assert(rows.map(r => (r.score, r.name)) == Seq((UsageEval.Score(1, 2, Some(1)), Some("x.Token"))))
+    val saved = Json.parse(UsageEval.toJson(rows, "fixture", UsageEval.usagesMethod, 10)).asInstanceOf[Map[String, Any]]
+    assert(saved("label") == "fixture" && saved("method") == "usages" && saved("questionsWithHit") == 1.0)
+    assert(saved("questions").asInstanceOf[Seq[Map[String, Any]]].head("name") == "x.Token")
+  }
+
+  test("usages on an index without import data is a problem") {
+    val json = "[" + question(1, "Token", parser) + "]"
+    val result = UsageEval.runRows(index, questionsFile(json), 10, 1, UsageEval.usagesMethod)
+    assert(result.left.get.head.contains("no import data"))
   }
 
   test("a made up path is named and rejected") {

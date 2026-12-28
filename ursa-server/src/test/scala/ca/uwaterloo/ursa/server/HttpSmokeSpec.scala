@@ -5,6 +5,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
+import ca.uwaterloo.ursa.common.ImportCodec
+import ca.uwaterloo.ursa.common.ImportDecl
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -74,6 +76,41 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     val csv = items.find(_("file") == "top.csv").get
     assert(csv("name") == "top.csv")
     assert(csv("data").asInstanceOf[Map[String, Any]]("csv").asInstanceOf[String].startsWith("rank,name"))
+  }
+
+  test("usages is a 404 on an index without import data") {
+    val (code, body) = request("GET", "/api/usages?class=Token")
+    assert(code == 404)
+    assert(json(body)("error").asInstanceOf[String].contains("no import data"))
+  }
+
+  test("usages rejects bad names and methods") {
+    Seq("/api/usages", "/api/usages?class=a%20b", "/api/usages?class=a..b", "/api/usages?class=" + "x" * 300)
+      .foreach(path => assert(request("GET", path)._1 == 400, path))
+    assert(request("POST", "/api/usages?class=Token", "x")._1 == 405)
+  }
+
+  test("usages returns files, lines and repo counts") {
+    val parser = FixtureIndex.docs.find(_.path == "tools/Parser.java").get
+    val withImports = FixtureIndex.create(FixtureIndex.tempDir(),
+      imports = Some(Seq((parser, ImportDecl(ImportCodec.exact, "x.Token", "Token", 1, 1)))))
+    val other = new QueryServer(config, IndexStore.load(withImports))
+    val previous = base
+    base = "http://127.0.0.1:" + other.start()
+    try {
+      val (code, body) = request("GET", "/api/usages?class=Token&k=5")
+      assert(code == 200)
+      assert(json(body)("name") == "x.Token" && json(body)("totalFiles") == 1.0)
+      assert(json(body)("repos") == Seq(Map("repo" -> "mit/tools", "files" -> 1.0)))
+      val file = json(body)("files").asInstanceOf[Seq[Map[String, Any]]].head
+      assert(file("path") == "tools/Parser.java" && file("license") == "MIT" && file("totalLines") == 2.0)
+      assert(file("lines").asInstanceOf[Seq[Map[String, Any]]].map(_("line")) == Seq(2.0, 3.0))
+      val (unknownCode, unknown) = request("GET", "/api/usages?class=NoSuchThing")
+      assert(unknownCode == 200 && json(unknown)("files") == Seq.empty && json(unknown)("totalFiles") == 0.0)
+    } finally {
+      base = previous
+      other.stop()
+    }
   }
 
   test("explain") {

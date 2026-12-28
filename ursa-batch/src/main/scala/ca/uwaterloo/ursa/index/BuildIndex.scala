@@ -22,8 +22,10 @@ import org.apache.spark.util.AccumulatorV2
 import org.rogach.scallop._
 
 import ca.uwaterloo.ursa.common.ContentCodec
+import ca.uwaterloo.ursa.common.ImportCodec
 import ca.uwaterloo.ursa.common.PostingsCodec
 import ca.uwaterloo.ursa.common.Tokenizer
+import ca.uwaterloo.ursa.graph.ImportParser
 
 //one analyzed file: its dense id, metadata, content and the term frequencies
 //tokenLen counts the tokens of the content only, not the p: and s: tokens
@@ -186,12 +188,13 @@ object BuildIndex {
     }
   }
 
-  //writes docs.tsv, content.bin and content.idx in docId order, one file at a time through the driver
+  //writes docs.tsv, content.bin, content.idx and imports.tsv in docId order, one file at a time through the driver
   //content.bin is one gzip member per document, content.idx says where each member starts and how long it is
   def writeDocFiles(docs: RDD[AnalyzedDoc], fs: FileSystem, outputDir: Path): Unit = {
     val tsvOut = new PrintWriter(new java.io.OutputStreamWriter(fs.create(new Path(outputDir, "docs.tsv")), "UTF-8"))
     val binOut = new BufferedOutputStream(fs.create(new Path(outputDir, ContentCodec.binName)))
     val idxOut = new PrintWriter(new java.io.OutputStreamWriter(fs.create(new Path(outputDir, ContentCodec.idxName)), "UTF-8"))
+    val importsOut = new PrintWriter(new java.io.OutputStreamWriter(fs.create(new Path(outputDir, ImportCodec.fileName)), "UTF-8"))
     try {
       var offset = 0L
       docs.toLocalIterator.foreach(doc => {
@@ -200,16 +203,21 @@ object BuildIndex {
         binOut.write(member)
         idxOut.print(ContentCodec.indexLine(doc.docId, offset, member.length) + "\n")
         offset += member.length
+        ImportParser.importRows(doc.content).foreach(decl => importsOut.print(ImportCodec.line(doc.docId, decl) + "\n"))
       })
     } finally {
-      //close all three even when one close throws
+      //close all four even when one close throws
       try {
         tsvOut.close()
       } finally {
         try {
           binOut.close()
         } finally {
-          idxOut.close()
+          try {
+            idxOut.close()
+          } finally {
+            importsOut.close()
+          }
         }
       }
     }
