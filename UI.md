@@ -1,6 +1,6 @@
 # Ursa UI
 
-Plain HTML, CSS and JavaScript served by the Scala server from `ursa-server/src/main/resources/ui/`. Three pages in the top bar (Search, How it works, Benchmarks) and a full-file page opened from a hit.
+Plain HTML, CSS and JavaScript served by the Scala server from `ursa-server/src/main/resources/ui/`. Four pages in the top bar (Search, Class usage, How it works, Benchmarks) and a full-file page opened from a hit.
 
 ## Goal
 
@@ -18,6 +18,18 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 ## Pages
 
 **Search (`/`)**: top bar with wordmark, search field and nav; a line saying what is searched (collection numbers come from `/api/health`) and three example queries; then the result list. Controls above the list: Language (All / Java / Scala), Repository, Path, Match (all words / any word) and, when a filter is set, Clear filters.
+
+**Class usage (`/usage.html?class=Splitter`)**: how indexed projects use one class. The top bar field takes a class name here (a plain GET form, so Back, reload and sharing need no history code). The heading is the full class name, then "Imported by N files in M repositories" (imports, not uses) and how many files are shown (10 are asked for), then up to 5 other classes with the same simple name. Each file has its path (opens the file page at the first use line), language, licence, a GitHub link at that line, Copy, and the example with line numbers and the class name marked. Shared indentation is removed on screen, and Copy puts exactly those lines on the clipboard. Where the clipboard is missing (plain HTTP outside localhost) or refuses, the code is selected and the page says to copy it with the keyboard. There is no Copy button when the line had to be cut.
+
+| Class usage state | What shows |
+|---|---|
+| No class given | what to type and three example classes |
+| Loading | "Finding files that import X…" |
+| Unknown class | no file imports or declares it, a hint on case and full names, a link to code search |
+| Known class, no file imports it | that sentence and the same link |
+| Invalid name (400) | what a class name looks like |
+| Index without import data (404) | says so |
+| Timeout (503 or 8 s), 429, other failure | an `alert` note with Retry |
 
 **How it works (`/how.html`)**: the pipeline diagram, a stage list, a "try the index format" box (paste code; `POST /api/explain` returns tokens, postings, gaps and encoded bytes), and "Add a file and find it" (the demo overlay, below).
 
@@ -59,6 +71,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 | `query.js` | the address and the filters in the query text (tested by `query.test.mjs`) |
 | `results.js` | one hit's markup, folding, "Why this rank" |
 | `file.html`, `file.js`, `file-view.js`, `highlight.js`, `match-nav.js` | the full-file page; `file-view.js` builds the lines, `highlight.js` colours them, `match-nav.js` picks the next match (tested by `ursa-server/src/test/js/`, run with `node --test ursa-server/src/test/js/*.mjs`) |
+| `usage.html`, `usage.js`, `usage-view.js` | the class usage page; `usage-view.js` has the parts without a DOM (tested by `usage-view.test.mjs`) |
 | `how.js` | index-format explorer, starts the demo |
 | `demo.js` | add a file and find it |
 | `benchmarks.js` | draws the Benchmarks sections |
@@ -68,7 +81,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 
 - Flat file names only (`[A-Za-z0-9_.-]+`; html, css, js, svg).
 - CSP: `default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:`. No inline scripts or styles, no CDNs, no framework. The DOM is built with `createElement` and `textContent`, never `innerHTML` with data.
-- Endpoints used: `GET /api/search`, `GET /api/file`, `GET /api/related`, `GET /api/health`, `GET /api/results`, `POST /api/explain`, `POST /api/demo/add`, `GET /api/demo/status`. See `docs/server.md`.
+- Endpoints used: `GET /api/search`, `GET /api/file`, `GET /api/usages`, `GET /api/related`, `GET /api/health`, `GET /api/results`, `POST /api/explain`, `POST /api/demo/add`, `GET /api/demo/status`. See `docs/server.md`.
 
 ## Honesty rules
 
@@ -80,6 +93,8 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 ## Known limits
 
 - Keyword search only: use words that appear in the code.
+- Class usage GitHub links point at `HEAD` (the index stores no commit id), so a line may have moved since indexing. The link to the file inside Ursa is exact.
+- A class usage example is a window of lines chosen by position, not a whole statement or method. It can start or end in the middle of one, or include unrelated neighbouring code and comments.
 - Repo rank is per repository, not per file, and measures import popularity, not quality.
 - The screen reader pass has not been done; labels, `role` status and alert, and native `details` are used.
 - Nothing animates, so `prefers-reduced-motion` needs no handling.

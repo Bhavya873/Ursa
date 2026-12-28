@@ -223,3 +223,7 @@ The second review found that a repo's own files were still ordered by token coun
 
 - The rules now apply inside a repo only when the class is used in one repo. This "after" replaces the ones in the entries above.
 - The one question it changes is `TypeSpec`, used only in `google/auto`: its first listed answer moved from rank 1 to rank 2.
+
+## 2026-12-28: class usage page, blank lines lost in a hand selection
+- Selecting a code block by script or by hand skipped empty lines, because an empty grid cell adds no newline to the selection. The usage page puts a `<br>` in each empty line. The search snippets and the file page were not changed.
+- The 40-repo index still has no `imports.tsv`, so the page shows "built without import data" there until it is rebuilt. It was checked on a scratch copy built with the steps under "first score of `/api/usages`".
