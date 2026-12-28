@@ -12,7 +12,7 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 - Type: system sans at 14 px body, 16 px for headings, two weights only (400 and 500). Monospace for paths, code and numbers; tabular numerals.
 - Spacing: a 4 px scale (`--s1` to `--s6`, 4 to 32 px).
 - Radius at most 6 px (`--radius`). No shadows, no gradients, no animation.
-- One accent colour, used only for links, focus rings and the current state.
+- One accent colour, used only for links, focus rings and the current state. The file page adds two quiet syntax colours (`--kw`, `--str`); comments use `--muted`.
 - Visible `:focus-visible` outline on everything interactive. Native elements (`details`, `button`, `a`, `table`) first.
 
 ## Pages
@@ -31,7 +31,7 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 - Related terms: for the first two query terms, `GET /api/related` (PMI from the MapReduce job); each is a link that searches for it.
 - Snippets mark the matching words; a hit's path opens the file page and a snippet line number opens it at that line; a separate GitHub link opens in a new tab (`rel="noopener noreferrer"`), except on demo hits.
 
-**File (`/file.html?repo=&path=&q=#L12`)**: the whole indexed file from `GET /api/file`, with line numbers that link to their line (`#L12`) and the words of `q` marked. Lines are added in batches so the page stays responsive. A file that is not in the index gets a short note.
+**File (`/file.html?repo=&path=&q=#L12`)**: the whole indexed file from `GET /api/file`, with line numbers that link to their line (`#L12`) and the words of `q` marked. It opens at the first match, unless the address names a line. A bar that stays at the top has Back to results, the count (`3 of 170`, one per marked word) and Previous / Next (`p` / `n`, wrapping at both ends). Comments, strings and keywords of Java and Scala are coloured (`highlight.js`, a small lexer, not a parser). Lines are added in batches so the page stays responsive. A file that is not in the index gets a short note.
 
 ## States
 
@@ -55,7 +55,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 | `main.js` | search page start, collection line from `/api/health` |
 | `search.js` | URL state, search, states, related terms |
 | `results.js` | one hit's markup, folding, "Why this rank" |
-| `file.html`, `file.js`, `file-view.js` | the full-file page; `file-view.js` builds the lines (tested by `ursa-server/src/test/js/`, run with `node --test ursa-server/src/test/js/*.mjs`) |
+| `file.html`, `file.js`, `file-view.js`, `highlight.js`, `match-nav.js` | the full-file page; `file-view.js` builds the lines, `highlight.js` colours them, `match-nav.js` picks the next match (tested by `ursa-server/src/test/js/`, run with `node --test ursa-server/src/test/js/*.mjs`) |
 | `how.js` | index-format explorer, starts the demo |
 | `demo.js` | add a file and find it |
 | `benchmarks.js` | draws the Benchmarks sections |

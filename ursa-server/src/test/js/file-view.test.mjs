@@ -25,6 +25,15 @@ test("hostile content stays text, inside and outside matches", () => {
   }
 });
 
+test("colouring keeps the text, and a match stays one mark across colours", () => {
+  const source = 'val s = "<b>"';
+  const [, src] = renderLine(1, source, [[2, 6]], [[0, 3, "kw"], [8, 13, "str"]]).children;
+  assert.equal(text(src), source);
+  const marks = src.children.filter((c) => c.tag === "mark");
+  assert.deepEqual(marks.map(text), [source.substring(2, 6)]);
+  assert.deepEqual(tags(src).filter((t) => t !== "span" && t !== "mark"), []);
+});
+
 test("batches cover every line once and stay small", () => {
   for (const lines of [[], ["a"], Array(1201).fill("x"), Array(10).fill("y".repeat(30000))]) {
     const ranges = batches(lines);
