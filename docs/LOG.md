@@ -171,7 +171,7 @@ Ran the server on a scratch copy of `data/corpus40/index` (the index's own `resu
 ## 2026-12-28: first score of `/api/usages`
 - Index rebuilt from `data/corpus40/corpus` into a scratch directory (`data/usage-index`); its `docs.tsv` is byte identical to the served index. `repo_rank.tsv` and `repos.tsv` were copied over. The live index has no `imports.tsv` yet, so it answers 404 on `/api/usages` until it is rebuilt.
 - `results/usage-score.json` (top 10): a listed file for 15 of 20 questions, mean share of listed files 0.508, mean reciprocal rank 0.386. The order and the question set were not changed after this run.
-- The five misses: `Stream` shows `java.util.stream.Stream` while the listed files import `fs2.Stream`. `Resource` shows `cats.effect.Resource` while three listed files import `cats.effect.kernel.Resource` (a re-export). Two of the four `ObjectMapper` files import the `com.fasterxml` class and the shown name is the `tools.jackson` one. For `ImmutableList` and `Gen` the right name is shown and the listed files are matched, but ranked below 10.
+- The five misses: `Stream` shows `java.util.stream.Stream` while the listed files import `fs2.Stream`. `Resource` shows `cats.effect.Resource` while three listed files import `cats.effect.kernel.Resource` (a re-export). Two of the four `ObjectMapper` files import the `com.fasterxml` class and the shown name is the `tools.jackson` one. For `ImmutableList` and `Gen` the right name is shown and the listed files are matched, but ranked below 10 (the score file only records the top 10; checked by asking `/api/usages` for every file with `URSA_MAX_K` raised).
 
 Reproduce:
 ```
@@ -181,3 +181,7 @@ cp <corpus40>/index/repo_rank.tsv <corpus40>/index/repos.tsv data/usage-index/
 scripts/score-usage.sh data/usage-index --method usages --label corpus-40-repos --output results/usage-score.json
 ```
 `BuildIndex` deletes its `--output` directory first, so never point it at an index in use.
+
+## 2026-12-28: hidden and renamed Scala names were credited through the wildcard
+- `import a.b.{C => _, _}` and `{C => D, _}` leave `C` out of the wildcard, but the index kept no record of that, so a file using another `C` was listed under `a.b.C`. `imports.tsv` now has an `excluded` line for each such name; an index built before this needs a rebuild.
+- After the rebuild and the reproduce steps above, `results/usage-score.json` came out byte identical.

@@ -9,6 +9,8 @@ class UsageFinderSpec extends AnyFunSuite {
   private def exact(name: String, line: Int, local: String = null): ImportDecl =
     ImportDecl(ImportCodec.exact, name, if (local == null) name.substring(name.lastIndexOf('.') + 1) else local, line, line)
   private def wild(prefix: String, line: Int): ImportDecl = ImportDecl(ImportCodec.wildcard, prefix, "", line, line)
+  private def excluded(prefix: String, name: String, line: Int): ImportDecl =
+    ImportDecl(ImportCodec.excluded, prefix, name, line, line)
   private def pkg(name: String): ImportDecl = ImportDecl(ImportCodec.packageKind, name, "", 1, 1)
 
   //one file per case, each with the rows the index step would write for it
@@ -84,6 +86,31 @@ class UsageFinderSpec extends AnyFunSuite {
     //the fixture ranks neither repo, so repos go by name; Wild has the higher class token count
     assert(usages.files.map(_.path) == Seq("Wild.java", "Renamed.scala", "Direct.java"))
     assert(usages.totalFiles == 4)
+  }
+
+  //its own index, so the counts above stay as they are
+  private def finderFor(cases: (FixtureDoc, Seq[ImportDecl])*): UsageFinder = {
+    val rows = cases.flatMap { case (doc, decls) => decls.map(d => (doc, d)) }
+    new UsageFinder(IndexStore.load(FixtureIndex.create(FixtureIndex.tempDir(), docs = cases.map(_._1), imports = Some(rows))))
+  }
+
+  test("a name hidden or renamed in a wildcard import is not credited through it") {
+    val declared = file("r/lib", "a/x/Token.java", Seq("package a.x;", "public class Token {}"), pkg("a.x"))
+    val hidden = file("r/one", "Hidden.scala", Seq("import a.x.{Token => _, _}", "class Hidden(t: Token)"),
+      excluded("a.x", "Token", 1), wild("a.x", 1))
+    val renamed = file("r/one", "Renamed.scala", Seq("import a.x.{Token => Tk, _}", "class Renamed(t: Tk)", "class Own(t: Token)"),
+      exact("a.x.Token", 1, "Tk"), excluded("a.x", "Token", 1), wild("a.x", 1))
+    //the excluding wildcard cannot supply the name, so the other one is not ambiguous
+    val other = file("r/two", "Other.scala", Seq("import a.x.{Token => _, _}", "import b.y._", "class Other(t: Token)"),
+      excluded("a.x", "Token", 1), wild("a.x", 1), wild("b.y", 2))
+    val second = file("r/lib", "b/y/Token.java", Seq("package b.y;", "public class Token {}"), pkg("b.y"))
+    val found = finderFor(declared, second, hidden, renamed, other)
+
+    val first = found.find("a.x.Token", 50)
+    assert(paths(first) == Set("Renamed.scala"))
+    assert(first.files.head.lines.map(_.number) == Seq(2))
+    assert(!first.files.head.wildcard)
+    assert(paths(found.find("b.y.Token", 50)) == Set("Other.scala"))
   }
 
   test("an unknown class gives empty lists") {

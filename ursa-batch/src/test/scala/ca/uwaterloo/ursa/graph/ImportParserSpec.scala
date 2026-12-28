@@ -59,7 +59,9 @@ class ImportParserSpec extends AnyFunSuite {
       ImportDecl("wildcard", "a.b.C", "", 4, 4),
       ImportDecl("wildcard", "a.d", "", 5, 5),
       ImportDecl("exact", "a.b.C", "C", 6, 7),
+      ImportDecl("excluded", "a.b", "D", 6, 7),
       ImportDecl("exact", "a.b.D", "E", 6, 7),
+      ImportDecl("excluded", "a.b", "G", 6, 7),
       ImportDecl("wildcard", "a.b", "", 6, 7)))
     assert(ImportParser.importRows("package object foo {}\nclass A") == Seq.empty)
   }

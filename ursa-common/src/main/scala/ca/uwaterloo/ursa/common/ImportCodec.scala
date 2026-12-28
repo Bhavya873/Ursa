@@ -1,9 +1,10 @@
 package ca.uwaterloo.ursa.common
 
 //one import or package line of a file
-//kind is exact, wildcard or package
+//kind is exact, wildcard, package or excluded
 //name is the imported name, the wildcard's prefix or the package
-//localName is what the file calls an exact import, empty otherwise
+//localName is what the file calls an exact import, or the class an excluded line leaves out of
+//the wildcard with the same prefix and start line, empty otherwise
 case class ImportDecl(kind: String, name: String, localName: String, startLine: Int, endLine: Int)
 
 //imports.tsv has one tab line per declaration: docId, kind, name, localName, startLine, endLine
@@ -14,8 +15,9 @@ object ImportCodec {
   val exact = "exact"
   val wildcard = "wildcard"
   val packageKind = "package"
+  val excluded = "excluded"
 
-  private val kinds = Set(exact, wildcard, packageKind)
+  private val kinds = Set(exact, wildcard, packageKind, excluded)
 
   //one imports.tsv line
   def line(docId: Long, decl: ImportDecl): String = {

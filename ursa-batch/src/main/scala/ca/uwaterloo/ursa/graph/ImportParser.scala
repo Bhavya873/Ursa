@@ -58,7 +58,7 @@ object ImportParser {
   private val IdentifierRe: Regex = """\w+""".r
 
   //the package line and every import of a file with their line numbers, for imports.tsv
-  //unlike parseImports a wildcard keeps its prefix and a rename keeps its local name
+  //unlike parseImports a wildcard keeps its prefix, a rename keeps its local name and hidden names are kept
   def importRows(content: String): Seq[ImportDecl] = {
     def lineAt(offset: Int): Int = 1 + content.substring(0, offset).count(_ == '\n')
 
@@ -74,6 +74,8 @@ object ImportParser {
       val endLine = lineAt(m.end)
       def exact(name: String, localName: String) = ImportDecl(ImportCodec.exact, name, localName, startLine, endLine)
       val wildcard = ImportDecl(ImportCodec.wildcard, prefix, "", startLine, endLine)
+      //a hidden or renamed class is left out of the wildcard in the same list
+      def excluded(name: String) = ImportDecl(ImportCodec.excluded, prefix, name, startLine, endLine)
 
       if (m.group(3) != null) {
         Seq(wildcard)
@@ -84,8 +86,9 @@ object ImportParser {
           case Array("_") | Array("*") => Some(wildcard)
           case Array(name @ IdentifierRe()) => Some(exact(prefix + "." + name, name))
           //`_` as the new name hides the class
-          case Array(_, "_") => None
-          case Array(name @ IdentifierRe(), local @ IdentifierRe()) => Some(exact(prefix + "." + name, local))
+          case Array(name @ IdentifierRe(), "_") => Seq(excluded(name))
+          case Array(name @ IdentifierRe(), local @ IdentifierRe()) =>
+            Seq(excluded(name), exact(prefix + "." + name, local))
           case _ => None
         })
       } else {

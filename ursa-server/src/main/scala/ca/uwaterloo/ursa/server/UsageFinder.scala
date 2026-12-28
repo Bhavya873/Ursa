@@ -110,7 +110,7 @@ class UsageFinder(store: IndexStore) {
       val pkg = full.substring(0, dot)
       val holding = holdingToken(simple)
       wildcardRows.getOrElse(pkg, Seq.empty).foreach { case (docId, d) =>
-        if (holding.forall(_.contains(docId)) && !suppliedElsewhere(docId, pkg, simple) &&
+        if (!leftOut(docId, d, simple) && holding.forall(_.contains(docId)) && !suppliedElsewhere(docId, pkg, simple) &&
           text(docId).exists(t => namesButDoesNotDeclare(t, simple))) {
           credits.get(docId) match {
             //already imported directly, so only the plain name is added
@@ -123,13 +123,18 @@ class UsageFinder(store: IndexStore) {
     credits.values.toSeq
   }
 
+  //true when the wildcard's own import list hides or renames the class
+  private def leftOut(docId: Long, wildcard: ImportDecl, simple: String): Boolean =
+    imports.getOrElse(docId, Seq.empty).exists(d => d.kind == ImportCodec.excluded && d.localName == simple &&
+      d.name == wildcard.name && d.startLine == wildcard.startLine)
+
   //true when the class name in this file can mean a class outside pkg
   private def suppliedElsewhere(docId: Long, pkg: String, simple: String): Boolean = {
     val full = pkg + "." + simple
     val decls = imports.getOrElse(docId, Seq.empty)
     val otherImport = decls.exists(d => d.kind == ImportCodec.exact && d.localName == simple && d.name != full)
     val ownPackage = packageOf.get(docId).exists(own => own != pkg && packageClasses.contains((store.docs(docId).repo, own, simple)))
-    val wildcards = decls.filter(_.kind == ImportCodec.wildcard).map(_.name).distinct
+    val wildcards = decls.filter(d => d.kind == ImportCodec.wildcard && !leftOut(docId, d, simple)).map(_.name).distinct
       .count(prefix => knownNames.contains(prefix + "." + simple))
     otherImport || ownPackage || wildcards > 1
   }
