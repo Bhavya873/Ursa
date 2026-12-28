@@ -3,6 +3,7 @@ package ca.uwaterloo.ursa.server
 import java.util.Locale
 import java.util.regex.Pattern
 
+import ca.uwaterloo.ursa.common.Bm25
 import ca.uwaterloo.ursa.common.ImportCodec
 import ca.uwaterloo.ursa.common.ImportDecl
 import ca.uwaterloo.ursa.common.Tokenizer
@@ -63,7 +64,8 @@ class UsageFinder(store: IndexStore) {
   //one credited file, localNames are what the file calls the class or its imported members
   private case class Credit(docId: Long, importLine: Int, wildcard: Boolean, localNames: Set[String])
 
-  def find(query: String, k: Int): Usages = {
+  //testsOnly lists only the test files, the totals still cover every file
+  def find(query: String, k: Int, testsOnly: Boolean = false): Usages = {
     //file texts read during this request
     val texts = mutable.HashMap[Long, Option[String]]()
     def text(docId: Long): Option[String] = texts.getOrElseUpdate(docId, store.content(docId))
@@ -83,7 +85,9 @@ class UsageFinder(store: IndexStore) {
         val credits = credited.toMap.apply(top.name)
         val repos = credits.groupBy(c => store.docs(c.docId).repo).toSeq.map { case (repo, list) => (repo, list.size) }
           .sortBy { case (repo, count) => (-count, repo) }
-        val files = order(credits, UsageFinder.simpleName(top.name)).take(math.max(k, 0)).map(c => usageFile(c, text(c.docId)))
+        val ordered = order(credits, UsageFinder.simpleName(top.name))
+        val listed = if (testsOnly) ordered.filter(c => UsageFinder.isTest(store.docs(c.docId).path)) else ordered
+        val files = listed.take(math.max(k, 0)).map(c => usageFile(c, text(c.docId)))
         Usages(query, Some(top.name), matches, credits.size, repos, files)
     }
   }
@@ -150,15 +154,25 @@ class UsageFinder(store: IndexStore) {
     word.findFirstIn(text).isDefined && !code.exists(line => declaration.findFirstIn(line).isDefined)
   }
 
-  //one file per repo in turn, repos by rank then name, files within a repo by the class token count then path
+  //code before tests, and in each group one file per repo in turn
   private def order(credits: Seq[Credit], simple: String): Seq[Credit] = {
     val counts: Map[Long, Int] = Tokenizer.tokenize(simple).lastOption.map(token => store.lookup(token).toMap).getOrElse(Map.empty)
-    val byRepo = credits.groupBy(c => store.docs(c.docId).repo).toSeq
-      .sortBy { case (repo, _) => (-store.rankOf(repo), repo) }
-      .map { case (_, list) => list.sortBy(c => (-counts.getOrElse(c.docId, 0), store.docs(c.docId).path)) }
-    byRepo.zipWithIndex.flatMap { case (list, repoIndex) =>
-      list.zipWithIndex.map { case (c, turn) => ((turn, repoIndex), c) }
-    }.sortBy(_._1).map(_._2)
+    //bm25 of the class token alone, so idf is left at 1: short files that use the class a lot score high
+    val scores: Map[Long, Double] = credits.map { c =>
+      (c.docId, Bm25.score(counts.getOrElse(c.docId, 0), store.docs(c.docId).tokenLen, store.stats.avgDocLen, 1.0))
+    }.toMap
+    val (tests, code) = credits.partition(c => UsageFinder.isTest(store.docs(c.docId).path))
+    takeTurns(code, scores) ++ takeTurns(tests, scores)
+  }
+
+  //every repo's best file, then every repo's second and so on; a turn goes by score, repo rank, repo name
+  private def takeTurns(credits: Seq[Credit], scores: Map[Long, Double]): Seq[Credit] = {
+    val byRepo = credits.groupBy(c => store.docs(c.docId).repo).values.toSeq
+      .map(_.sortBy(c => (-scores(c.docId), store.docs(c.docId).path)))
+    byRepo.flatMap(_.zipWithIndex).sortBy { case (c, turn) =>
+      val doc = store.docs(c.docId)
+      (turn, -scores(c.docId), -store.rankOf(doc.repo), doc.repo, doc.path)
+    }.map(_._1)
   }
 
   private def usageFile(credit: Credit, text: Option[String]): UsageFile = {
@@ -199,6 +213,14 @@ object UsageFinder {
     val file = path.substring(path.lastIndexOf('/') + 1)
     val dot = file.lastIndexOf('.')
     if (dot > 0) file.substring(0, dot) else file
+  }
+
+  //a test or tests directory (also name-test, name-tests), or a file named like FooTest or FooTests
+  def isTest(path: String): Boolean = {
+    val inTestDirectory = path.split('/').dropRight(1).map(_.toLowerCase(Locale.ROOT))
+      .exists(dir => dir == "test" || dir == "tests" || dir.endsWith("-test") || dir.endsWith("-tests"))
+    val name = baseName(path)
+    inTestDirectory || name.endsWith("Test") || name.endsWith("Tests")
   }
 
   def prefixes(name: String): Seq[String] = {

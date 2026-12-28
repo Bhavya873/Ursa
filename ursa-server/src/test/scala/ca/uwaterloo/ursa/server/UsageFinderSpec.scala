@@ -81,9 +81,9 @@ class UsageFinderSpec extends AnyFunSuite {
     assert(byPath("Wild.java").wildcard)
   }
 
-  test("repos take turns in rank order and k cuts the files, not the counts") {
+  test("repos take turns and k cuts the files, not the counts") {
     val usages = finder.find("a.x.Token", 3)
-    //the fixture ranks neither repo, so repos go by name; Wild has the higher class token count
+    //a turn goes by score: Wild uses the class most for its length, then the short Renamed beats Static
     assert(usages.files.map(_.path) == Seq("Wild.java", "Renamed.scala", "Direct.java"))
     assert(usages.totalFiles == 4)
   }
@@ -92,6 +92,59 @@ class UsageFinderSpec extends AnyFunSuite {
   private def finderFor(cases: (FixtureDoc, Seq[ImportDecl])*): UsageFinder = {
     val rows = cases.flatMap { case (doc, decls) => decls.map(d => (doc, d)) }
     new UsageFinder(IndexStore.load(FixtureIndex.create(FixtureIndex.tempDir(), docs = cases.map(_._1), imports = Some(rows))))
+  }
+
+  //a file of repo that imports a.x.Token and then holds the given lines
+  private def user(repo: String, path: String, lines: String*): (FixtureDoc, Seq[ImportDecl]) =
+    file(repo, path, "import a.x.Token;" +: lines, exact("a.x.Token", 1))
+
+  private def ordered(found: UsageFinder, testsOnly: Boolean = false): Seq[(String, String)] =
+    found.find("a.x.Token", 50, testsOnly).files.map(f => (f.repo, f.path))
+
+  private val filler = "int alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa;"
+
+  test("a non-test file comes before a test file that uses the class more") {
+    val found = finderFor(
+      user("r/one", "src/test/java/ManyTest.java", "Token a; Token b; Token c; Token d; Token e;"),
+      user("r/two", "src/main/java/Plain.java", "Token a;", filler, filler))
+    assert(ordered(found) == Seq(("r/two", "src/main/java/Plain.java"), ("r/one", "src/test/java/ManyTest.java")))
+  }
+
+  test("with equal use counts the shorter file comes first") {
+    val found = finderFor(
+      user("r/one", "A.java", "Token a;", filler, filler, filler),
+      user("r/one", "B.java", "Token a;"))
+    assert(ordered(found).map(_._2) == Seq("B.java", "A.java"))
+  }
+
+  test("repos alternate before any repo repeats, for code and then for tests") {
+    val found = finderFor(
+      user("r/one", "A.java", "Token a; Token b; Token c;"),
+      user("r/one", "B.java", "Token a; Token b;"),
+      user("r/two", "C.java", "Token a;", filler, filler),
+      user("r/one", "ATest.java", "Token a; Token b; Token c;"),
+      user("r/one", "BTest.java", "Token a; Token b;"),
+      user("r/two", "CTest.java", "Token a;", filler, filler))
+    assert(ordered(found).map(_._2) == Seq("A.java", "C.java", "B.java", "ATest.java", "CTest.java", "BTest.java"))
+  }
+
+  test("a class used only in tests still returns files, and tests only keeps the totals") {
+    val onlyTests = finderFor(user("r/one", "test/Uses.java", "Token a;"))
+    assert(ordered(onlyTests) == Seq(("r/one", "test/Uses.java")))
+
+    val found = finderFor(user("r/one", "Main.java", "Token a;"), user("r/two", "tests/Uses.java", "Token a;"))
+    val all = found.find("a.x.Token", 50)
+    val tests = found.find("a.x.Token", 50, testsOnly = true)
+    assert(tests.files.map(_.path) == Seq("tests/Uses.java"))
+    assert((tests.matches, tests.totalFiles, tests.repos) == ((all.matches, all.totalFiles, all.repos)))
+  }
+
+  test("test files are told apart by directory and by file name") {
+    Seq("guava-tests/test/com/google/common/io/MoreFilesTest.java", "core/shared/src/test/scala/fs2/BracketSuite.scala",
+      "integration-test/Run.java", "Tests/Run.java", "src/main/java/FooTests.java")
+      .foreach(path => assert(UsageFinder.isTest(path), path))
+    Seq("src/main/java/com/squareup/javapoet/TypeSpec.java", "src/main/java/Latest.java", "testing/Fake.java",
+      "src/test.java").foreach(path => assert(!UsageFinder.isTest(path), path))
   }
 
   test("a name hidden or renamed in a wildcard import is not credited through it") {

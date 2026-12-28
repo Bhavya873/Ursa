@@ -161,7 +161,12 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       throw new BadRequest("this index has no import data, rebuild it with the current BuildIndex", 404)
     }
     val k = params.get("k").flatMap(v => scala.util.Try(v.toInt).toOption).getOrElse(10)
-    val result = usageFinder.find(cls, math.min(math.max(k, 1), config.maxK))
+    val testsOnly = params.getOrElse("tests", "") match {
+      case "" => false
+      case "only" => true
+      case _ => throw new BadRequest("tests must be only")
+    }
+    val result = usageFinder.find(cls, math.min(math.max(k, 1), config.maxK), testsOnly)
     Map(
       "class" -> result.cls,
       "name" -> result.name,
