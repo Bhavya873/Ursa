@@ -64,3 +64,27 @@ export function urlFor(s) {
   const text = p.toString();
   return "/" + (text ? "?" + text : "");
 }
+
+// Searches when q or the mode differs from the search on screen. When they do not, the box can still
+// hold text that was never submitted, so reflect puts the query on screen back into it.
+export function applySearch(screen, q, mode, { search, reflect }) {
+  const next = { q: normaliseQuery(q), mode };
+  if (next.q !== screen.q || next.mode !== screen.mode) search(next);
+  else reflect(next.q);
+}
+
+// What to say when a search returns nothing. terms are the words the server searched for: it drops
+// some, such as "x" or "===", so none left does not mean the query was filters alone.
+export function emptyNote(q, terms, mode) {
+  const words = wordsOf(q);
+  if (words.length && words.every(filterOf)) {
+    return { text: "Add a word to search for. Filters only narrow a search.", anyWord: false };
+  }
+  if (!terms.length) return { text: "No files match.", anyWord: false };
+  const filters = readFilters(q);
+  const allWords = mode === "and" && terms.length > 1;
+  let text = filters.lang || filters.repo || filters.path ? "No files match with these filters."
+    : allWords ? "No files match all words." : "No files match.";
+  if (filters.repo && !filters.repo.includes("/")) text += " Repository takes the full owner/name.";
+  return { text, anyWord: allWords };
+}

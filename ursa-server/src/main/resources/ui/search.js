@@ -8,7 +8,7 @@
 import { clear, el } from "./dom.js";
 import { cachedHealth, describeError, relatedApi, searchApi, startRequest, wasCancelled } from "./api.js";
 import { foldHits, renderRow } from "./results.js";
-import { normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "./query.js";
+import { applySearch, emptyNote, normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "./query.js";
 
 const input = document.querySelector("#q");
 const intro = document.querySelector("#intro");
@@ -27,6 +27,16 @@ let state = { q: "", mode: "and" };
 let renderedCount = "";
 // Repositories seen in results, offered as suggestions for the repository filter.
 const seenRepos = new Set();
+
+// Hiding or removing the focused element would drop keyboard focus to the page, so it moves to the box first.
+function keepFocus(node) {
+  if (node.contains(document.activeElement)) input.focus();
+}
+
+function hide(node) {
+  keepFocus(node);
+  node.hidden = true;
+}
 
 // Searching pushes a history entry, so back and forward walk through earlier searches.
 function navigate(next) {
@@ -47,6 +57,7 @@ function show(next) {
   } else {
     startRequest();
     list.classList.remove("loading");
+    keepFocus(list);
     clear(list);
     message.hidden = true;
     renderedCount = "";
@@ -72,13 +83,19 @@ function syncControls() {
     fields[key].value = filters[key];
     fields[key].setCustomValidity("");
   }
-  clearButton.hidden = !(filters.lang || filters.repo || filters.path);
+  if (filters.lang || filters.repo || filters.path) clearButton.hidden = false;
+  else hide(clearButton);
 }
 
 // Searches for q when it differs from the search on screen.
 function apply(q, mode = state.mode) {
-  const next = { q: normaliseQuery(q), mode };
-  if (next.q !== state.q || next.mode !== state.mode) navigate(next);
+  applySearch(state, q, mode, {
+    search: navigate,
+    reflect: (same) => {
+      input.value = same;
+      syncControls();
+    }
+  });
 }
 
 // Puts what a filter field says into the query. The server splits on spaces, so a value cannot hold one.
@@ -154,9 +171,9 @@ async function run() {
   const signal = startRequest();
   const s = state;
   document.title = s.q + " - ursa";
-  intro.hidden = true;
+  hide(intro);
   area.hidden = false;
-  message.hidden = true;
+  hide(message);
   countEl.textContent = "Searching…";
   list.classList.add("loading");
   try {
@@ -170,7 +187,7 @@ async function run() {
     list.classList.remove("loading");
     // a count and related terms belong to results; with none on screen they would describe another search
     countEl.textContent = list.children.length ? renderedCount : "";
-    if (!list.children.length) relatedEl.hidden = true;
+    if (!list.children.length) hide(relatedEl);
     // earlier results stay on screen, with a short note
     showMessage(describeError(err) + (list.children.length ? " Showing the previous results." : ""), [["Retry", run]], true);
   }
@@ -192,6 +209,7 @@ function showMessage(text, actions, isError) {
 
 function render(res, signal, rankWeight) {
   message.hidden = true;
+  keepFocus(list);
   clear(list);
   // a query of filters alone has nothing to search for, so there is no count to show
   renderedCount = res.terms.length
@@ -205,7 +223,7 @@ function render(res, signal, rankWeight) {
   if (res.hits.length === 0) showEmpty(res.terms);
   // with nothing found, a related term under the same filters would mostly lead nowhere
   if (res.hits.length) loadRelated(res, signal);
-  else relatedEl.hidden = true;
+  else hide(relatedEl);
 }
 
 function suggestRepos(hits) {
@@ -214,30 +232,23 @@ function suggestRepos(hits) {
 }
 
 function showEmpty(terms) {
-  if (!terms.length) {
-    showMessage("Add a word to search for. Filters only narrow a search.", [], false);
-    return;
-  }
-  const filters = readFilters(state.q);
-  const filtered = Boolean(filters.lang || filters.repo || filters.path);
+  const note = emptyNote(state.q, terms, state.mode);
   // Clear filters is in the filter row just above, so it is not repeated here
   const actions = [];
-  if (state.mode === "and" && terms.length > 1) {
+  if (note.anyWord) {
     actions.push(["Try any word", () => {
       apply(state.q, "or");
       focusFilters();
     }]);
   }
-  let text = filtered ? "No files match with these filters." : terms.length > 1 && state.mode === "and" ? "No files match all words." : "No files match.";
-  if (filters.repo && !filters.repo.includes("/")) text += " Repository takes the full owner/name.";
-  showMessage(text, actions, false);
+  showMessage(note.text, actions, false);
 }
 
 // ---- related terms ----
 
 // Related terms of the query's first two terms, merged by PMI, without words already in the query.
 async function loadRelated(res, signal) {
-  relatedEl.hidden = true;
+  hide(relatedEl);
   clear(relatedEl);
   const answers = await Promise.allSettled(res.terms.slice(0, 2).map((t) => relatedApi(t, signal)));
   if (signal.aborted) return;

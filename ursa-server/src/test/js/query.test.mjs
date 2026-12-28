@@ -1,7 +1,7 @@
 // The page address and the filters in the query text. Run: node --test ursa-server/src/test/js/*.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "../../main/resources/ui/query.js";
+import { applySearch, emptyNote, normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "../../main/resources/ui/query.js";
 
 test("filters are read the way the server reads them", () => {
   assert.deepEqual(readFilters("a LANG:Java Repo:google/Guava path:src/a:b"), { lang: "java", repo: "google/Guava", path: "src/a:b" });
@@ -45,4 +45,30 @@ test("an older link with lang= still filters, and the query wins over it", () =>
   assert.equal(stateFromSearch("?q=splitter+lang%3Ascala&lang=java").q, "splitter lang:scala");
   assert.equal(stateFromSearch("?q=splitter&lang=cobol").q, "splitter");
   assert.equal(stateFromSearch("?lang=java").q, "");
+});
+
+test("applying the search already on screen puts it back in the box", () => {
+  const calls = [];
+  const actions = { search: (next) => calls.push(["search", next]), reflect: (q) => calls.push(["reflect", q]) };
+  const screen = { q: "retry", mode: "and" };
+  // "retry lang:java" typed but not submitted, then Clear filters
+  applySearch(screen, withoutFilters("retry lang:java"), "and", actions);
+  applySearch(screen, withFilter("retry", "lang", "java"), "and", actions);
+  applySearch(screen, "retry", "or", actions);
+  assert.deepEqual(calls, [
+    ["reflect", "retry"],
+    ["search", { q: "retry lang:java", mode: "and" }],
+    ["search", { q: "retry", mode: "or" }]
+  ]);
+});
+
+test("only a query of filters alone asks for a word", () => {
+  assert.match(emptyNote("lang:java path:x", [], "and").text, /^Add a word/);
+  // words the tokenizer drops are still words
+  for (const q of ["x", "===", "=== lang:java"]) {
+    assert.deepEqual(emptyNote(q, [], "and"), { text: "No files match.", anyWord: false }, q);
+  }
+  assert.deepEqual(emptyNote("retry zzz", ["retry", "zzz"], "and"), { text: "No files match all words.", anyWord: true });
+  assert.equal(emptyNote("retry repo:guava", ["retry"], "and").text,
+    "No files match with these filters. Repository takes the full owner/name.");
 });
