@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { highlighter } from "../../main/resources/ui/highlight.js";
-import { hitsOf, stepFrom } from "../../main/resources/ui/match-nav.js";
+import { hasTerms, hitOnLine, hitsOf, stepFrom } from "../../main/resources/ui/match-nav.js";
 
 // Each line as "kind:text" pieces.
 function colour(lang, lines) {
@@ -65,4 +65,20 @@ test("stepping walks every match and wraps", () => {
   assert.equal(stepFrom(hits, -1, 1, 50), 0);
   assert.equal(stepFrom(hits, -1, -1, 1), 2);
   assert.equal(stepFrom([], -1, 1, 0), -1);
+});
+
+test("a query of filters or lone letters has nothing to match", () => {
+  for (const q of ["", "lang:java", "LANG:scala repo:a/b path:src/Main.java", "a", "x + y", "_a_ -", "::"]) {
+    assert.equal(hasTerms(q), false, q);
+  }
+  for (const q of ["parse", "lang:java parse", "7", "aB", "i18n", "lang:", "http://x", "a.io"]) {
+    assert.equal(hasTerms(q), true, q);
+  }
+});
+
+test("a line in the address selects its first match, or nothing", () => {
+  const hits = hitsOf([[3, [[0, 1], [4, 5]]], [9, [[0, 1]]]]);
+  assert.equal(hitOnLine(hits, 9), 2);
+  assert.equal(hitOnLine(hits, 3), 0);
+  assert.equal(hitOnLine(hits, 4), -1);
 });

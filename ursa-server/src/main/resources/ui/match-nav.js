@@ -1,3 +1,17 @@
+// Whether q holds anything to look for. lang:, repo: and path: only filter, and the tokenizer drops a
+// lone letter, so this follows parseQuery in Searcher.scala and keepSingle in Tokenizer.scala.
+export function hasTerms(q) {
+  return q.split(/\s+/)
+    .filter((word) => !/^(lang|repo|path):./i.test(word))
+    .some((word) => (word.match(/[\p{L}\p{Nd}_-]+/gu) || [])
+      .some((id) => /^(\p{Nd}|.{2,})$/u.test(id.replace(/[_-]/g, ""))));
+}
+
+// The match to select when the address names a line: the first one on it, else none (-1).
+export function hitOnLine(hits, line) {
+  return hits.findIndex((hit) => hit.line === line);
+}
+
 // Which match is next. A hit is one marked range: its line and its place among the marks of that line.
 
 export function hitsOf(matches) {

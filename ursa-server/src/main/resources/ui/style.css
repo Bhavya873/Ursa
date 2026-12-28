@@ -9,6 +9,7 @@
   --muted: #636c76;
   --border: #d8dee4;
   --code-bg: #f6f8fa;
+  --line-bg: #eaf0f8; /* the line named by the address */
   --accent: #0969da;
   --mark: #fff1a8;
   --kw: #8a3391;
@@ -34,6 +35,7 @@
     --muted: #8b949e;
     --border: #30363d;
     --code-bg: #161b22;
+    --line-bg: #1c2532;
     --accent: #58a6ff;
     --mark: #5a4a12;
     --kw: #d2a8ff;
@@ -258,11 +260,13 @@ pre.code mark { background: var(--mark); color: inherit; }
 .file-head { padding-bottom: var(--s3); }
 .file-head .hit-path .file { color: var(--text); } /* a heading, not a link */
 .file-code .ln { scroll-margin-top: var(--s5); }
-.file-code .ln.target { box-shadow: inset 2px 0 var(--accent); background: var(--border); }
+.file-code .ln.target { box-shadow: inset 2px 0 var(--accent); background: var(--line-bg); }
+.file-code .ln.target .gutter { color: var(--text); font-weight: 500; }
 .file-code .com { color: var(--muted); }
 .file-code .str { color: var(--str); }
 .file-code .kw { color: var(--kw); }
-.file-code mark span { color: inherit; }
+/* a match is read on --mark, so it takes the plain text colour; this has to outrank the three rules above */
+.file-code mark .com, .file-code mark .str, .file-code mark .kw { color: inherit; }
 .file-code mark.current { outline: 2px solid var(--accent); }
 
 /* stays in reach while reading down the file */
@@ -278,6 +282,10 @@ pre.code mark { background: var(--mark); color: inherit; }
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
+/* not found: only the way back is left, so no rule under it */
+.match-bar.bare { position: static; border-bottom: 0; }
+/* says which file this is once the heading has scrolled away */
+.match-file { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-mono); font-weight: 500; }
 .match-count { min-width: 0; margin-left: auto; overflow-wrap: anywhere; }
 .match-steps { display: flex; gap: var(--s4); }
 .step { padding: var(--s1) 0; border: 0; background: none; color: var(--secondary); cursor: pointer; }
@@ -285,6 +293,18 @@ pre.code mark { background: var(--mark); color: inherit; }
 .step-next { color: var(--accent); font-weight: 500; }
 .step-next:hover { color: var(--accent); text-decoration: underline; }
 .step kbd { margin-left: var(--s1); padding: 0 var(--s1); border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); font: 400 13px/16px var(--font-mono); display: inline-block; }
+
+@media (max-width: 40rem) {
+  /* two rows: the way back and the file, then the count and the steps */
+  .match-file { flex: 1 1 calc(100% - 8rem); }
+  .match-count { margin-left: 0; }
+  .match-count.none { flex-basis: 100%; }
+  .match-steps { margin-left: auto; }
+  .step kbd { display: none; }
+  /* the code runs to the screen edges, so fewer lines wrap */
+  pre.file-code { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s2); padding-right: var(--s2); border-radius: 0; }
+  .file-code .ln { column-gap: var(--s2); }
+}
 
 table.data { width: 100%; border-collapse: collapse; }
 table.data th, table.data td { padding: var(--s2) var(--s3) var(--s2) 0; border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; vertical-align: baseline; }

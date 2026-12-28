@@ -8,7 +8,7 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 
 ## Design rules (`style.css`, shared by every page)
 
-- Colour tokens as CSS variables on `:root`, with a light and a dark set (`prefers-color-scheme`): `--bg`, `--text`, `--secondary`, `--muted`, `--border`, `--code-bg`, `--accent`, `--mark`.
+- Colour tokens as CSS variables on `:root`, with a light and a dark set (`prefers-color-scheme`): `--bg`, `--text`, `--secondary`, `--muted`, `--border`, `--code-bg`, `--line-bg` (the line named by the address), `--accent`, `--mark`.
 - Type: system sans at 14 px body, 16 px for headings, two weights only (400 and 500). Monospace for paths, code and numbers; tabular numerals.
 - Spacing: a 4 px scale (`--s1` to `--s6`, 4 to 32 px).
 - Radius at most 6 px (`--radius`). No shadows, no gradients, no animation.
@@ -31,7 +31,7 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 - Related terms: for the first two query terms, `GET /api/related` (PMI from the MapReduce job); each is a link that searches for it.
 - Snippets mark the matching words; a hit's path opens the file page and a snippet line number opens it at that line; a separate GitHub link opens in a new tab (`rel="noopener noreferrer"`), except on demo hits.
 
-**File (`/file.html?repo=&path=&q=#L12`)**: the whole indexed file from `GET /api/file`, with line numbers that link to their line (`#L12`) and the words of `q` marked. It opens at the first match, unless the address names a line. A bar that stays at the top has Back to results, the count (`3 of 170`, one per marked word) and Previous / Next (`p` / `n`, wrapping at both ends). Comments, strings and keywords of Java and Scala are coloured (`highlight.js`, a small lexer, not a parser). Lines are added in batches so the page stays responsive. A file that is not in the index gets a short note.
+**File (`/file.html?repo=&path=&q=#L12`)**: the whole indexed file from `GET /api/file`, with line numbers that link to their line (`#L12`) and the words of `q` marked. It opens at the first match, unless the address names a line; going Back to an address without one clears the selection. A bar that stays at the top has Back to results, the file name, the count (`3 of 170`, one per marked word) and Previous / Next (`p` / `n`, wrapping at both ends). A query with nothing to match (none, or only `lang:`, `repo:`, `path:`) shows no bar. Comments, strings and keywords of Java and Scala are coloured (`highlight.js`, a small lexer, not a parser); inside a match they take the text colour. Every code colour is at least 4.5:1 on the backgrounds it is read on (tested). Lines are added in batches so the page stays responsive. A file that is not in the index gets a short note.
 
 ## States
 

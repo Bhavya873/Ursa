@@ -3,7 +3,7 @@ import { describeError, fileApi } from "./api.js";
 import { el, focusSearchOnSlash, githubUrl, plural } from "./dom.js";
 import { batches, renderLine } from "./file-view.js";
 import { highlighter } from "./highlight.js";
-import { hitsOf, stepFrom } from "./match-nav.js";
+import { hasTerms, hitOnLine, hitsOf, stepFrom } from "./match-nav.js";
 
 const input = document.querySelector("#q");
 const title = document.querySelector("#title");
@@ -12,11 +12,13 @@ const message = document.querySelector("#message");
 const code = document.querySelector("#code");
 const bar = document.querySelector("#bar");
 const back = document.querySelector("#back");
+const name = document.querySelector("#name");
 const count = document.querySelector("#count");
 const steps = document.querySelector("#steps");
 
 const params = new URLSearchParams(location.search);
 const q = (params.get("q") || "").trim();
+const searching = hasTerms(q); // false for no q, or one with only filters: there is nothing to match
 
 let hits = [];
 let current = -1; // index into hits, -1 when none is selected
@@ -30,7 +32,8 @@ function lineNamedByAddress() {
 }
 
 function showCount() {
-  if (!q) return;
+  if (!searching) return;
+  count.classList.toggle("none", !hits.length);
   if (!hits.length) count.textContent = "No matches in this file for “" + q + "”";
   else if (current < 0) count.textContent = hits.length.toLocaleString("en-US") + (hits.length === 1 ? " match" : " matches");
   else count.textContent = (current + 1).toLocaleString("en-US") + " of " + hits.length.toLocaleString("en-US");
@@ -41,7 +44,10 @@ function reveal() {
   for (const node of code.querySelectorAll(".target, .current")) node.classList.remove("target", "current");
   const hit = current >= 0 ? hits[current] : null;
   const number = addressLine || (hit && hit.line);
-  if (!number) return;
+  if (!number) {
+    pending = false;
+    return;
+  }
   const line = document.getElementById("L" + number);
   pending = !line;
   if (!line) return;
@@ -56,10 +62,10 @@ function reveal() {
 }
 
 // The address names a line: that wins. A match on that line is selected, so n carries on from it.
+// It names none (Back, after a line number was clicked): nothing stays selected, and n starts at the top.
 function followAddress() {
   addressLine = lineNamedByAddress();
-  if (!addressLine) return;
-  current = hits.findIndex((hit) => hit.line === addressLine);
+  current = addressLine ? hitOnLine(hits, addressLine) : -1;
   showCount();
   reveal();
 }
@@ -89,9 +95,12 @@ function resultsUrl() {
 
 function renderTitle(repo, path) {
   const slash = path.lastIndexOf("/") + 1;
+  // a long path breaks after a slash, not inside a folder name
+  const dir = el("span", { class: "dir" });
+  for (const part of path.substring(0, slash).split(/(?<=\/)/)) dir.append(part, el("wbr"));
   title.replaceChildren(
     el("span", { class: "repo", text: repo }), " ",
-    el("span", { class: "dir", text: path.substring(0, slash) }),
+    dir,
     el("span", { class: "file", text: path.substring(slash) }));
 }
 
@@ -135,7 +144,7 @@ async function load() {
     document.title = path.split("/").pop() + " - ursa";
     renderTitle(repo, path);
   }
-  if (q) {
+  if (searching) {
     back.href = resultsUrl();
     back.hidden = false;
     bar.hidden = false;
@@ -144,10 +153,12 @@ async function load() {
     const file = await fileApi(repo, path, q);
     renderHead(file);
     message.hidden = true;
+    name.textContent = file.path.split("/").pop();
+    name.hidden = false;
     hits = hitsOf(file.matches);
     steps.hidden = !hits.length;
     addressLine = lineNamedByAddress();
-    if (addressLine) current = hits.findIndex((hit) => hit.line === addressLine);
+    if (addressLine) current = hitOnLine(hits, addressLine);
     else if (hits.length) current = 0;
     showCount();
     pending = Boolean(addressLine) || current >= 0;
@@ -155,6 +166,7 @@ async function load() {
   } catch (err) {
     message.className = "note error";
     message.setAttribute("role", "alert");
+    bar.classList.add("bare");
     message.textContent = err.status === 404 || err.status === 400 ? "That file is not in this index." : describeError(err);
   }
 }
