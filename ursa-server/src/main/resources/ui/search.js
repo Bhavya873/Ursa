@@ -30,7 +30,7 @@ const seenRepos = new Set();
 
 // Hiding or removing the focused element would drop keyboard focus to the page, so it moves to the box first.
 function keepFocus(node) {
-  if (node.contains(document.activeElement)) input.focus();
+  if (node.contains(document.activeElement)) input.focus({ preventScroll: true });
 }
 
 function hide(node) {
