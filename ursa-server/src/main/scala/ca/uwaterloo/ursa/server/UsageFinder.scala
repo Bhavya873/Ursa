@@ -3,7 +3,6 @@ package ca.uwaterloo.ursa.server
 import java.util.Locale
 import java.util.regex.Pattern
 
-import ca.uwaterloo.ursa.common.Bm25
 import ca.uwaterloo.ursa.common.ImportCodec
 import ca.uwaterloo.ursa.common.ImportDecl
 import ca.uwaterloo.ursa.common.Tokenizer
@@ -154,20 +153,15 @@ class UsageFinder(store: IndexStore) {
     word.findFirstIn(text).isDefined && !code.exists(line => declaration.findFirstIn(line).isDefined)
   }
 
-  //one file per repo in turn: each repo offers its code before its tests, and a turn lists code before tests
+  //one file per repo in turn, repos by rank then name, files within a repo by the class token count then path
   private def order(credits: Seq[Credit], simple: String): Seq[Credit] = {
     val counts: Map[Long, Int] = Tokenizer.tokenize(simple).lastOption.map(token => store.lookup(token).toMap).getOrElse(Map.empty)
-    //bm25 of the class token alone, so idf is left at 1: short files that use the class a lot score high
-    val scores: Map[Long, Double] = credits.map { c =>
-      (c.docId, Bm25.score(counts.getOrElse(c.docId, 0), store.docs(c.docId).tokenLen, store.stats.avgDocLen, 1.0))
-    }.toMap
-    def isTest(c: Credit): Boolean = UsageFinder.isTest(store.docs(c.docId).path)
-    val byRepo = credits.groupBy(c => store.docs(c.docId).repo).values.toSeq
-      .map(_.sortBy(c => (isTest(c), -scores(c.docId), store.docs(c.docId).path)))
-    byRepo.flatMap(_.zipWithIndex).sortBy { case (c, turn) =>
-      val doc = store.docs(c.docId)
-      (turn, isTest(c), -scores(c.docId), -store.rankOf(doc.repo), doc.repo, doc.path)
-    }.map(_._1)
+    val byRepo = credits.groupBy(c => store.docs(c.docId).repo).toSeq
+      .sortBy { case (repo, _) => (-store.rankOf(repo), repo) }
+      .map { case (_, list) => list.sortBy(c => (-counts.getOrElse(c.docId, 0), store.docs(c.docId).path)) }
+    byRepo.zipWithIndex.flatMap { case (list, repoIndex) =>
+      list.zipWithIndex.map { case (c, turn) => ((turn, repoIndex), c) }
+    }.sortBy(_._1).map(_._2)
   }
 
   private def usageFile(credit: Credit, text: Option[String]): UsageFile = {

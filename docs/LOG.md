@@ -185,3 +185,18 @@ scripts/score-usage.sh data/usage-index --method usages --label corpus-40-repos 
 ## 2026-12-28: hidden and renamed Scala names were credited through the wildcard
 - `import a.b.{C => _, _}` and `{C => D, _}` leave `C` out of the wildcard, but the index kept no record of that, so a file using another `C` was listed under `a.b.C`. `imports.tsv` now has an `excluded` line for each such name; an index built before this needs a rebuild.
 - After the rebuild and the reproduce steps above, `results/usage-score.json` came out byte identical.
+
+## 2026-12-28: a better usages order was not found
+Top 10, the same index and question set for every run.
+
+| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
+|---|---|---|---|---|
+| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
+| variant A (rejected) | 14 of 20 | 0.370 | 0.351 | `usage-score-variant-a.json` |
+| variant B (rejected) | 14 of 20 | 0.398 | 0.333 | `usage-score-variant-b.json` |
+| after | 15 of 20 | 0.508 | 0.386 | `usage-score-after.json` |
+
+- The index was rebuilt with the reproduce steps above and the "before" score came out byte identical.
+- Both ranked orders were worse, so the default order was put back; the "after" file is byte identical to "before". See `DECISIONS.md`.
+- Rerun the "after" score with the reproduce steps, writing `--output results/usage-score-after.json`.
+

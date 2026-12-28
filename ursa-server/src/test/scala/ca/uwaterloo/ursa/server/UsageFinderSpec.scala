@@ -81,9 +81,9 @@ class UsageFinderSpec extends AnyFunSuite {
     assert(byPath("Wild.java").wildcard)
   }
 
-  test("repos take turns and k cuts the files, not the counts") {
+  test("repos take turns in rank order and k cuts the files, not the counts") {
     val usages = finder.find("a.x.Token", 3)
-    //a turn goes by score: Wild uses the class most for its length, then the short Renamed beats Static
+    //the fixture ranks neither repo, so repos go by name; Wild has the higher class token count
     assert(usages.files.map(_.path) == Seq("Wild.java", "Renamed.scala", "Direct.java"))
     assert(usages.totalFiles == 4)
   }
@@ -100,33 +100,6 @@ class UsageFinderSpec extends AnyFunSuite {
 
   private def ordered(found: UsageFinder, testsOnly: Boolean = false): Seq[(String, String)] =
     found.find("a.x.Token", 50, testsOnly).files.map(f => (f.repo, f.path))
-
-  private val filler = "int alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa;"
-
-  test("a non-test file comes before a test file that uses the class more") {
-    val found = finderFor(
-      user("r/one", "src/test/java/ManyTest.java", "Token a; Token b; Token c; Token d; Token e;"),
-      user("r/two", "src/main/java/Plain.java", "Token a;", filler, filler))
-    assert(ordered(found) == Seq(("r/two", "src/main/java/Plain.java"), ("r/one", "src/test/java/ManyTest.java")))
-  }
-
-  test("with equal use counts the shorter file comes first") {
-    val found = finderFor(
-      user("r/one", "A.java", "Token a;", filler, filler, filler),
-      user("r/one", "B.java", "Token a;"))
-    assert(ordered(found).map(_._2) == Seq("B.java", "A.java"))
-  }
-
-  test("repos alternate before any repo repeats, and each offers its code first") {
-    val found = finderFor(
-      user("r/one", "A.java", "Token a; Token b; Token c;"),
-      user("r/one", "B.java", "Token a; Token b;"),
-      user("r/two", "C.java", "Token a;", filler, filler),
-      user("r/one", "ATest.java", "Token a; Token b; Token c;"),
-      user("r/one", "BTest.java", "Token a; Token b;"),
-      user("r/two", "CTest.java", "Token a;", filler, filler))
-    assert(ordered(found).map(_._2) == Seq("A.java", "C.java", "B.java", "CTest.java", "ATest.java", "BTest.java"))
-  }
 
   test("a class used only in tests still returns files, and tests only keeps the totals") {
     val onlyTests = finderFor(user("r/one", "test/Uses.java", "Token a;"))
