@@ -56,7 +56,7 @@ class BuildIndexSpec extends AnyFunSuite {
     val streamingBytes = IndexReader.readPostingBytes(streamingDir).map { case (t, b) => (t, b.toSeq) }.toMap
     assert(a3Bytes == streamingBytes)
     assert(a3Bytes.nonEmpty)
-    for (name <- Seq("docs.tsv", "content.bin", "content.idx")) {
+    for (name <- Seq("docs.tsv", "content.bin", "content.idx", "imports.tsv")) {
       val left = Files.readAllBytes(java.nio.file.Paths.get(a3Dir, name)).toSeq
       val right = Files.readAllBytes(java.nio.file.Paths.get(streamingDir, name)).toSeq
       assert(left == right)
@@ -83,6 +83,19 @@ class BuildIndexSpec extends AnyFunSuite {
     idx.foreach { case (docId, (offset, length)) =>
       assert(ContentCodec.decompress(bin.slice(offset.toInt, offset.toInt + length)) == sortedFiles(docId.toInt).content)
     }
+  }
+
+  test("imports.tsv holds the package and import lines under each docId") {
+    val dir = workDir + "/imports"
+    val spark = SparkSession.builder().config(new SparkConf().setAppName("imports").setMaster("local[2]")).getOrCreate()
+    spark.sparkContext.setLogLevel("warn")
+    ToyCorpus.writeParquet(spark, dir, Seq(
+      toyFiles.head.copy(repo = "a/a", path = "A.java", content = "package p;\nimport x.y.Token;\nimport x.z.*;\nclass A {}\n"),
+      toyFiles.head.copy(repo = "b/b", path = "B.java", content = "class B {}\n")))
+    spark.stop()
+    BuildIndex.main(Array("--input", dir, "--output", dir + "/index", "--partitions", "2"))
+    val text = new String(Files.readAllBytes(java.nio.file.Paths.get(dir, "index", "imports.tsv")), "UTF-8")
+    assert(text == "0\tpackage\tp\t\t1\t1\n0\texact\tx.y.Token\tToken\t2\t2\n0\twildcard\tx.z\t\t3\t3\n")
   }
 
   private val queries: Seq[String] = Seq(

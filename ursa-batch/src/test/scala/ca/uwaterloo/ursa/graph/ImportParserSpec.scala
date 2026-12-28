@@ -2,6 +2,8 @@ package ca.uwaterloo.ursa.graph
 
 import org.scalatest.funsuite.AnyFunSuite
 
+import ca.uwaterloo.ursa.common.ImportDecl
+
 class ImportParserSpec extends AnyFunSuite {
   test("Java exact import") {
     val r = ImportParser.parseImports("package p;\nimport com.google.common.base.Joiner;\nclass A {}")
@@ -39,6 +41,27 @@ class ImportParserSpec extends AnyFunSuite {
       ParsedImport(Seq("a.b.H"), wildcard = false),
       ParsedImport(Nil, wildcard = true),
       ParsedImport(Nil, wildcard = true)))
+  }
+
+  test("import rows keep wildcard prefixes, local names and line numbers") {
+    val src =
+      """// header
+        |package x.y;
+        |import static a.b.C.m;
+        |import static a.b.C.*;
+        |import _root_.a.d._
+        |import a.b.{C, D => E, // why
+        |  G => _, _}
+        |""".stripMargin
+    assert(ImportParser.importRows(src) == Seq(
+      ImportDecl("package", "x.y", "", 2, 2),
+      ImportDecl("exact", "a.b.C.m", "m", 3, 3),
+      ImportDecl("wildcard", "a.b.C", "", 4, 4),
+      ImportDecl("wildcard", "a.d", "", 5, 5),
+      ImportDecl("exact", "a.b.C", "C", 6, 7),
+      ImportDecl("exact", "a.b.D", "E", 6, 7),
+      ImportDecl("wildcard", "a.b", "", 6, 7)))
+    assert(ImportParser.importRows("package object foo {}\nclass A") == Seq.empty)
   }
 
   test("package and qualified name, with path fallback") {
