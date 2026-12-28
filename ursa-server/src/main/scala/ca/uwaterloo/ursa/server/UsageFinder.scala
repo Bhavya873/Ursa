@@ -63,7 +63,8 @@ class UsageFinder(store: IndexStore) {
   //one credited file, localNames are what the file calls the class or its imported members
   private case class Credit(docId: Long, importLine: Int, wildcard: Boolean, localNames: Set[String])
 
-  def find(query: String, k: Int): Usages = {
+  //testsOnly lists only the test files, the totals still cover every file
+  def find(query: String, k: Int, testsOnly: Boolean = false): Usages = {
     //file texts read during this request
     val texts = mutable.HashMap[Long, Option[String]]()
     def text(docId: Long): Option[String] = texts.getOrElseUpdate(docId, store.content(docId))
@@ -83,7 +84,9 @@ class UsageFinder(store: IndexStore) {
         val credits = credited.toMap.apply(top.name)
         val repos = credits.groupBy(c => store.docs(c.docId).repo).toSeq.map { case (repo, list) => (repo, list.size) }
           .sortBy { case (repo, count) => (-count, repo) }
-        val files = order(credits, UsageFinder.simpleName(top.name)).take(math.max(k, 0)).map(c => usageFile(c, text(c.docId)))
+        val ordered = order(credits, UsageFinder.simpleName(top.name))
+        val listed = if (testsOnly) ordered.filter(c => UsageFinder.isTest(store.docs(c.docId).path)) else ordered
+        val files = listed.take(math.max(k, 0)).map(c => usageFile(c, text(c.docId)))
         Usages(query, Some(top.name), matches, credits.size, repos, files)
     }
   }
@@ -150,14 +153,19 @@ class UsageFinder(store: IndexStore) {
     word.findFirstIn(text).isDefined && !code.exists(line => declaration.findFirstIn(line).isDefined)
   }
 
-  //one file per repo in turn, repos by rank then name, files within a repo by the class token count then path
+  //one file per repo in turn, files within a repo by the class token count then path
+  //inside a turn: code before tests, then files no longer than the average before longer ones, then repo rank and name
+  //with only one repo there are no turns to share, so code before tests and short before long come before the count
   private def order(credits: Seq[Credit], simple: String): Seq[Credit] = {
     val counts: Map[Long, Int] = Tokenizer.tokenize(simple).lastOption.map(token => store.lookup(token).toMap).getOrElse(Map.empty)
+    def isLong(c: Credit): Boolean = store.docs(c.docId).tokenLen > store.stats.avgDocLen
+    def inTest(c: Credit): Boolean = UsageFinder.isTest(store.docs(c.docId).path)
+    val oneRepo = credits.map(c => store.docs(c.docId).repo).distinct.size == 1
     val byRepo = credits.groupBy(c => store.docs(c.docId).repo).toSeq
       .sortBy { case (repo, _) => (-store.rankOf(repo), repo) }
-      .map { case (_, list) => list.sortBy(c => (-counts.getOrElse(c.docId, 0), store.docs(c.docId).path)) }
+      .map { case (_, list) => list.sortBy(c => (oneRepo && inTest(c), oneRepo && isLong(c), -counts.getOrElse(c.docId, 0), store.docs(c.docId).path)) }
     byRepo.zipWithIndex.flatMap { case (list, repoIndex) =>
-      list.zipWithIndex.map { case (c, turn) => ((turn, repoIndex), c) }
+      list.zipWithIndex.map { case (c, turn) => ((turn, inTest(c), isLong(c), repoIndex), c) }
     }.sortBy(_._1).map(_._2)
   }
 
@@ -199,6 +207,14 @@ object UsageFinder {
     val file = path.substring(path.lastIndexOf('/') + 1)
     val dot = file.lastIndexOf('.')
     if (dot > 0) file.substring(0, dot) else file
+  }
+
+  //a test or tests directory (also name-test, name-tests), or a file named like FooTest or FooTests
+  def isTest(path: String): Boolean = {
+    val inTestDirectory = path.split('/').dropRight(1).map(_.toLowerCase(Locale.ROOT))
+      .exists(dir => dir == "test" || dir == "tests" || dir.endsWith("-test") || dir.endsWith("-tests"))
+    val name = baseName(path)
+    inTestDirectory || name.endsWith("Test") || name.endsWith("Tests")
   }
 
   def prefixes(name: String): Seq[String] = {

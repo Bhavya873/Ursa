@@ -113,6 +113,28 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     }
   }
 
+  test("usages can list only the test files") {
+    val docs = Seq(FixtureDoc("r/one", "src/Main.java", "java", "import x.Token;\nclass Main { Token t; }\n"),
+      FixtureDoc("r/one", "a/test/MainTest.java", "java", "import x.Token;\nclass MainTest { Token t; }\n"))
+    val rows = docs.map(d => (d, ImportDecl(ImportCodec.exact, "x.Token", "Token", 1, 1)))
+    val dir = FixtureIndex.create(FixtureIndex.tempDir(), docs = docs, imports = Some(rows))
+    val other = new QueryServer(config, IndexStore.load(dir))
+    val previous = base
+    base = "http://127.0.0.1:" + other.start()
+    try {
+      def paths(body: String): Seq[Any] = json(body)("files").asInstanceOf[Seq[Map[String, Any]]].map(_("path"))
+      val (_, all) = request("GET", "/api/usages?class=Token&tests=")
+      assert(paths(all) == Seq("src/Main.java", "a/test/MainTest.java"))
+      val (code, only) = request("GET", "/api/usages?class=Token&tests=only")
+      assert(code == 200 && paths(only) == Seq("a/test/MainTest.java"))
+      assert(json(only)("totalFiles") == 2.0 && json(only)("repos") == json(all)("repos"))
+      assert(request("GET", "/api/usages?class=Token&tests=bad")._1 == 400)
+    } finally {
+      base = previous
+      other.stop()
+    }
+  }
+
   test("explain") {
     val (code, body) = request("POST", "/api/explain", "int getHttpResponse() { return http; }")
     assert(code == 200)

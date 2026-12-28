@@ -83,8 +83,8 @@ class UsageFinderSpec extends AnyFunSuite {
 
   test("repos take turns in rank order and k cuts the files, not the counts") {
     val usages = finder.find("a.x.Token", 3)
-    //the fixture ranks neither repo, so repos go by name; Wild has the higher class token count
-    assert(usages.files.map(_.path) == Seq("Wild.java", "Renamed.scala", "Direct.java"))
+    //Wild has the higher class token count in r/one, but is the longer file, so r/two's turn comes first
+    assert(usages.files.map(_.path) == Seq("Renamed.scala", "Wild.java", "Direct.java"))
     assert(usages.totalFiles == 4)
   }
 
@@ -92,6 +92,52 @@ class UsageFinderSpec extends AnyFunSuite {
   private def finderFor(cases: (FixtureDoc, Seq[ImportDecl])*): UsageFinder = {
     val rows = cases.flatMap { case (doc, decls) => decls.map(d => (doc, d)) }
     new UsageFinder(IndexStore.load(FixtureIndex.create(FixtureIndex.tempDir(), docs = cases.map(_._1), imports = Some(rows))))
+  }
+
+  //a file of repo that imports a.x.Token and then holds the given lines
+  private def user(repo: String, path: String, lines: String*): (FixtureDoc, Seq[ImportDecl]) =
+    file(repo, path, "import a.x.Token;" +: lines, exact("a.x.Token", 1))
+
+  private def ordered(found: UsageFinder, testsOnly: Boolean = false): Seq[(String, String)] =
+    found.find("a.x.Token", 50, testsOnly).files.map(f => (f.repo, f.path))
+
+  test("a class used only in tests still returns files, and tests only keeps the totals") {
+    val onlyTests = finderFor(user("r/one", "test/Uses.java", "Token a;"))
+    assert(ordered(onlyTests) == Seq(("r/one", "test/Uses.java")))
+
+    val found = finderFor(user("r/one", "Main.java", "Token a;"), user("r/two", "tests/Uses.java", "Token a;"))
+    val all = found.find("a.x.Token", 50)
+    val tests = found.find("a.x.Token", 50, testsOnly = true)
+    assert(tests.files.map(_.path) == Seq("tests/Uses.java"))
+    assert((tests.matches, tests.totalFiles, tests.repos) == ((all.matches, all.totalFiles, all.repos)))
+  }
+
+  test("inside a turn code goes before tests and short files before long ones") {
+    val filler = (1 to 200).map(i => "int filler" + i + ";")
+    //repos go by name, so without the two rules the order would be a-test, b-long, c-short
+    val found = finderFor(user("r/a-test", "test/Uses.java", "Token a;"), user("r/b-long", "Long.java", ("Token a;" +: filler): _*),
+      user("r/c-short", "Short.java", "Token a;"), user("r/c-short", "Second.java", "Token a;"))
+    //the second file of a repo waits for every first file, even a long test
+    assert(ordered(found) == Seq(("r/c-short", "Second.java"), ("r/b-long", "Long.java"), ("r/a-test", "test/Uses.java"),
+      ("r/c-short", "Short.java")))
+  }
+
+  test("with one repo, code goes before tests and short files before long ones, ahead of the count") {
+    val filler = (1 to 200).map(i => "int filler" + i + ";")
+    val many = Seq("Token a;", "Token b;", "Token c;")
+    //by count then path alone the order would be the long test, the long file, then the short ones
+    val found = finderFor(user("r/one", "test/Uses.java", (many ++ filler): _*), user("r/one", "Long.java", (many ++ filler): _*),
+      user("r/one", "test/Small.java", "Token a;"), user("r/one", "Short.java", "Token a;"))
+    assert(ordered(found).map(_._2) == Seq("Short.java", "Long.java", "test/Small.java", "test/Uses.java"))
+    assert(ordered(found, testsOnly = true).map(_._2) == Seq("test/Small.java", "test/Uses.java"))
+  }
+
+  test("test files are told apart by directory and by file name") {
+    Seq("guava-tests/test/com/google/common/io/MoreFilesTest.java", "core/shared/src/test/scala/fs2/BracketSuite.scala",
+      "integration-test/Run.java", "Tests/Run.java", "src/main/java/FooTests.java")
+      .foreach(path => assert(UsageFinder.isTest(path), path))
+    Seq("src/main/java/com/squareup/javapoet/TypeSpec.java", "src/main/java/Latest.java", "testing/Fake.java",
+      "src/test.java").foreach(path => assert(!UsageFinder.isTest(path), path))
   }
 
   test("a name hidden or renamed in a wildcard import is not credited through it") {

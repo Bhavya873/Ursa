@@ -185,3 +185,41 @@ scripts/score-usage.sh data/usage-index --method usages --label corpus-40-repos 
 ## 2026-12-28: hidden and renamed Scala names were credited through the wildcard
 - `import a.b.{C => _, _}` and `{C => D, _}` leave `C` out of the wildcard, but the index kept no record of that, so a file using another `C` was listed under `a.b.C`. `imports.tsv` now has an `excluded` line for each such name; an index built before this needs a rebuild.
 - After the rebuild and the reproduce steps above, `results/usage-score.json` came out byte identical.
+
+## 2026-12-28: a better usages order was not found
+Top 10, the same index and question set for every run.
+
+| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
+|---|---|---|---|---|
+| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
+| variant A (rejected) | 14 of 20 | 0.370 | 0.351 | `usage-score-variant-a.json` |
+| variant B (rejected) | 14 of 20 | 0.398 | 0.333 | `usage-score-variant-b.json` |
+| after | 15 of 20 | 0.508 | 0.386 | `usage-score-after.json` |
+
+- The index was rebuilt with the reproduce steps above and the "before" score came out byte identical.
+- Both ranked orders were worse, so the default order was put back; the "after" file is byte identical to "before". See `DECISIONS.md`.
+- Rerun the "after" score with the reproduce steps, writing `--output results/usage-score-after.json`.
+
+## 2026-12-28: usages order changed after review
+The review failed the unchanged order: the task asks for short, clear, non-test code first. Same index and question set as the runs above.
+
+| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
+|---|---|---|---|---|
+| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
+| after | 16 of 20 | 0.533 | 0.449 | `usage-score-after.json` |
+
+- This "after" replaces the one in the entry above.
+- Several orders were tried to find it; see "usages order, short code first" in `DECISIONS.md`.
+
+
+## 2026-12-28: the usages rules inside a repo
+The second review found that a repo's own files were still ordered by token count and path. Same index and question set as the runs above.
+
+| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
+|---|---|---|---|---|
+| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
+| rules inside every repo (rejected) | 16 of 20 | 0.435 | 0.294 | `usage-score-in-repo.json` |
+| after | 16 of 20 | 0.533 | 0.424 | `usage-score-after.json` |
+
+- The rules now apply inside a repo only when the class is used in one repo. This "after" replaces the ones in the entries above.
+- The one question it changes is `TypeSpec`, used only in `google/auto`: its first listed answer moved from rank 1 to rank 2.
