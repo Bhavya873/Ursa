@@ -12,9 +12,12 @@ import scala.util.matching.Regex
 
 case class UsageLine(number: Int, text: String, matches: Seq[(Int, Int)])
 
+//consecutive lines to copy, complete is false when a line had to be cut
+case class UsageExample(lines: Seq[UsageLine], complete: Boolean)
+
 //totalLines counts every use line, lines holds only the first few
 case class UsageFile(repo: String, path: String, lang: String, license: Option[String],
-                     importLine: Int, wildcard: Boolean, totalLines: Int, lines: Seq[UsageLine])
+                     importLine: Int, wildcard: Boolean, totalLines: Int, lines: Seq[UsageLine], example: Option[UsageExample])
 
 //one full class name and how many files and repos import it
 case class NameCount(name: String, files: Int, repos: Int)
@@ -174,26 +177,64 @@ class UsageFinder(store: IndexStore) {
     val importRanges = imports.getOrElse(credit.docId, Seq.empty).map(d => (d.startLine, d.endLine))
     val words = credit.localNames.toSeq.sorted.map(UsageFinder.wholeWord)
     val lines = text.map(_.split("\r?\n", -1).toSeq).getOrElse(Seq.empty)
+    //import and package lines, they are neither uses nor part of an example
+    def isHeader(number: Int, line: String): Boolean = {
+      val trimmed = line.trim
+      trimmed.startsWith("package ") || trimmed.startsWith("import ") ||
+        importRanges.exists { case (start, end) => number >= start && number <= end }
+    }
     //(line number, line) for every line that uses the class
     val used = lines.zipWithIndex.map { case (line, i) => (i + 1, line) }.filter { case (number, line) =>
-      val trimmed = line.trim
-      !UsageFinder.isComment(line) && !trimmed.startsWith("package ") && !trimmed.startsWith("import ") &&
-        !importRanges.exists { case (start, end) => number >= start && number <= end } &&
-        words.exists(_.findFirstIn(line).isDefined)
+      !UsageFinder.isComment(line) && !isHeader(number, line) && words.exists(_.findFirstIn(line).isDefined)
     }
-    val shown = used.take(UsageFinder.maxLinesPerFile).map { case (number, line) =>
+    def marked(number: Int, line: String): UsageLine = {
       val cut = line.take(Searcher.maxLineLength)
       //matches are found in the whole line, so a name cut in half is not marked
       val offsets = words.flatMap(_.findAllMatchIn(line).map(m => (m.start, m.end))).filter(_._2 <= cut.length).distinct.sorted
       UsageLine(number, cut, offsets)
     }
-    UsageFile(doc.repo, doc.path, doc.lang, store.licenseOf(doc.repo), credit.importLine, credit.wildcard, used.size, shown)
+    val shown = used.take(UsageFinder.maxLinesPerFile).map { case (number, line) => marked(number, line) }
+    val example = exampleWindow(lines, used.map(_._1), isHeader).map { case (numbers, complete) =>
+      val uses = used.map(_._1).toSet
+      UsageExample(numbers.map { n =>
+        //only use lines are marked, a comment that names the class is not
+        if (uses.contains(n)) marked(n, lines(n - 1)) else UsageLine(n, lines(n - 1).take(Searcher.maxLineLength), Seq.empty)
+      }, complete)
+    }
+    UsageFile(doc.repo, doc.path, doc.lang, store.licenseOf(doc.repo), credit.importLine, credit.wildcard, used.size, shown, example)
+  }
+
+  //(line numbers, complete) of the example, the window rule is written down in docs/DECISIONS.md
+  private def exampleWindow(lines: Seq[String], used: Seq[Int], isHeader: (Int, String) => Boolean): Option[(Seq[Int], Boolean)] = {
+    val all = lines.toVector
+    def isLong(n: Int): Boolean = all(n - 1).length > Searcher.maxLineLength
+    def fits(n: Int): Boolean = n >= 1 && n <= all.size && !isLong(n) && !isHeader(n, all(n - 1))
+    val useSet = used.toSet
+    //one candidate per use line that fits, taken as the first use of its window
+    val windows = used.filter(fits).map { first =>
+      var start = first
+      while (start > first - UsageFinder.linesBeforeUse && fits(start - 1)) start -= 1
+      var end = first
+      while (end - start + 1 < UsageFinder.maxExampleLines && fits(end + 1)) end += 1
+      (start to end)
+    }
+    if (windows.isEmpty) {
+      //every use line is too long to copy whole
+      used.headOption.map(n => (Seq(n), false))
+    } else {
+      //maxBy keeps the first of equal windows
+      val best = windows.maxBy(_.count(useSet.contains))
+      def blank(n: Int): Boolean = all(n - 1).trim.isEmpty
+      Some((best.dropWhile(blank).reverse.dropWhile(blank).reverse, true))
+    }
   }
 }
 
 object UsageFinder {
 
   val maxLinesPerFile = 20
+  val maxExampleLines = 12
+  val linesBeforeUse = 2
   val maxNameLength = 200
 
   private val namePattern = "[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*"

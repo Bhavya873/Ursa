@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class usage - ursa</title>
+  <meta name="description" content="How open-source Java and Scala projects use a class.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/">ursa</a>
+      <form class="search" role="search" action="/usage.html">
+        <div class="field">
+          <input id="q" type="text" name="class" aria-label="Class name" placeholder="Class name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/">
+          <span class="keyhint" aria-hidden="true">/</span>
+        </div>
+        <button type="submit" class="visually-hidden" tabindex="-1">Show usage</button>
+      </form>
+      <nav aria-label="Pages">
+        <a href="/">Search</a>
+        <a href="/usage.html" aria-current="page">Class usage</a>
+        <a href="/how.html">How it works</a>
+        <a href="/benchmarks.html">Benchmarks</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="usage-head">
+      <h1 id="title" tabindex="-1">Class usage</h1>
+      <p id="counts" hidden></p>
+      <p id="others" class="others secondary small" hidden></p>
+    </div>
+    <p id="message" class="note" role="status"></p>
+    <div id="failure" role="alert"></div>
+    <p id="copied" class="visually-hidden" role="status"></p>
+    <ol id="files" class="results" hidden></ol>
+  </main>
+
+  <footer class="page footer muted small">
+    <p>Results link to their source repositories. Check each licence before reuse.</p>
+  </footer>
+
+  <script type="module" src="/usage.js"></script>
+</body>
+</html>

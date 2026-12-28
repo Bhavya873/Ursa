@@ -176,11 +176,14 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "files" -> result.files.map(f => Map(
         "repo" -> f.repo, "path" -> f.path, "lang" -> f.lang, "license" -> f.license,
         "importLine" -> f.importLine, "wildcard" -> f.wildcard, "totalLines" -> f.totalLines,
-        "lines" -> f.lines.map(l => Map("line" -> l.number, "text" -> l.text,
-          "matches" -> l.matches.map { case (s, e) => Seq(s, e) }))
+        "lines" -> f.lines.map(usageLineJson),
+        "example" -> f.example.map(x => Map("lines" -> x.lines.map(usageLineJson), "complete" -> x.complete))
       ))
     )
   }
+
+  private def usageLineJson(line: UsageLine): Map[String, Any] = Map("line" -> line.number, "text" -> line.text,
+    "matches" -> line.matches.map { case (s, e) => Seq(s, e) })
 
   //the whole text of one indexed file, with the matches of the optional query q
   private def file(params: Map[String, String]): Map[String, Any] = {

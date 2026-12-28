@@ -64,3 +64,13 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **One repo:** when every file is in the same repo there is no variety to share out, so code before tests and short before long come ahead of the token count. This follows the task's ordering goal, not the score. One of the 20 questions is such a class (`TypeSpec`, used only in `google/auto`): its first listed answer moved from rank 1 to rank 2, which lowers the mean reciprocal rank of `results/usage-score-after.json`. All three totals are still above before.
 - **Not applied when there are several repos:** sorting inside every repo by test, length, count, path scored `results/usage-score-in-repo.json`: mean share and mean reciprocal rank are both below `results/usage-score.json` (before). So the order inside each repo stays count then path.
 - **Limits:** with several repos the two rules act only inside a turn. A repo's first file can still be a long file or a test when it has a shorter code file, and any repo's first file comes before every second file. "Short" means token count only; nothing measures how clear a file is.
+
+## 2026-12-28: the usage example is a window of consecutive lines
+- **Choice:** `/api/usages` adds `example` to each file: at most 12 consecutive lines. The window with the most use lines wins, the earliest on a tie. It starts up to 2 lines before its first use, and blank lines are trimmed from both ends. Package and import lines, and lines over 300 characters, end the window. If every use line is over 300 characters, the first is returned cut with `complete: false`. A file with no use line has no example.
+- **Why:** the `lines` field holds only lines that name the class, often far apart, which cannot be copied as code.
+- **Limit:** the window goes by line position, not by syntax, so it can start or end inside a statement and can carry unrelated neighbouring lines or comments.
+- **Alternative:** cutting at the enclosing method or statement needs a Java and Scala parser.
+
+## 2026-12-28: class usage page
+- A separate page with a plain GET form (`/usage.html?class=`), so Back, reload and shared links work without history code.
+- The count sentence says "Imported by", because that is what the API counts.
