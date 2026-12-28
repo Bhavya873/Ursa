@@ -37,7 +37,7 @@ function showStart() {
 function showNothing(name, sentence) {
   const simple = name.slice(name.lastIndexOf(".") + 1);
   message.replaceChildren(sentence, " ",
-    el("a", { href: "/?" + new URLSearchParams({ q: simple }).toString(), text: "Search the code for " + simple }));
+    el("a", { href: "/search.html?" + new URLSearchParams({ q: simple }).toString(), text: "Search the code for " + simple }));
 }
 
 function showOthers(data) {

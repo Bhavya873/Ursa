@@ -31,13 +31,13 @@ test("an address holds the whole search and gives it back", () => {
     { q: "", mode: "and" }
   ]) {
     const url = urlFor(state);
-    assert.deepEqual(stateFromSearch(url.substring(1)), state, url);
+    assert.deepEqual(stateFromSearch(new URL(url, "http://x").search), state, url);
   }
 });
 
 test("defaults are left out of the address", () => {
-  assert.equal(urlFor({ q: "", mode: "or" }), "/");
-  assert.equal(urlFor({ q: "splitter", mode: "and" }), "/?q=splitter");
+  assert.equal(urlFor({ q: "", mode: "or" }), "/search.html");
+  assert.equal(urlFor({ q: "splitter", mode: "and" }), "/search.html?q=splitter");
 });
 
 test("an older link with lang= still filters, and the query wins over it", () => {

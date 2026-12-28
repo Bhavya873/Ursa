@@ -62,7 +62,7 @@ export function urlFor(s) {
   if (s.q) p.set("q", s.q);
   if (s.q && s.mode === "or") p.set("mode", "or");
   const text = p.toString();
-  return "/" + (text ? "?" + text : "");
+  return "/search.html" + (text ? "?" + text : "");
 }
 
 // Searches when q or the mode differs from the search on screen. When they do not, the box can still

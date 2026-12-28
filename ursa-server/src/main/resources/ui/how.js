@@ -10,7 +10,7 @@ const MAX_BYTES = 20 * 1024;
 document.querySelector("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const q = document.querySelector("#q").value.trim();
-  location.href = q ? "/?q=" + encodeURIComponent(q) : "/";
+  location.href = q ? "/search.html?q=" + encodeURIComponent(q) : "/search.html";
 });
 
 // "/" focuses the search field unless focus is already in a text field.

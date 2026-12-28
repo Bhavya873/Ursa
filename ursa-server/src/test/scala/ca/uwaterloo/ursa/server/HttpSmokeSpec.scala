@@ -151,6 +151,21 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(code == 413)
   }
 
+  test("an old search link on the home page is redirected to the search page") {
+    def answer(method: String, path: String): (Int, String) = {
+      val conn = new URL(base + path).openConnection().asInstanceOf[HttpURLConnection]
+      conn.setInstanceFollowRedirects(false)
+      conn.setRequestMethod(method)
+      (conn.getResponseCode, conn.getHeaderField("Location"))
+    }
+    for (method <- Seq("GET", "HEAD"); path <- Seq("/", "/index.html")) {
+      assert(answer(method, path + "?q=a%20b&mode=or") == ((302, "/search.html?q=a%20b&mode=or")), method + " " + path)
+    }
+    assert(answer("GET", "/")._1 == 200)
+    assert(answer("GET", "/?other=1")._1 == 200)
+    assert(answer("GET", "/search.html?q=a")._1 == 200)
+  }
+
   test("root serves html and unknown paths 404") {
     val (code, body) = request("GET", "/")
     assert(code == 200)
