@@ -105,6 +105,11 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
       val file = json(body)("files").asInstanceOf[Seq[Map[String, Any]]].head
       assert(file("path") == "tools/Parser.java" && file("license") == "MIT" && file("totalLines") == 2.0)
       assert(file("lines").asInstanceOf[Seq[Map[String, Any]]].map(_("line")) == Seq(2.0, 3.0))
+      val example = file("example").asInstanceOf[Map[String, Any]]
+      assert(example("complete") == true)
+      val lines = example("lines").asInstanceOf[Seq[Map[String, Any]]]
+      assert(lines.filter(_("matches") != Seq.empty).map(_("line")) == Seq(2.0, 3.0))
+      assert(lines.forall(l => l("text").isInstanceOf[String]))
       val (unknownCode, unknown) = request("GET", "/api/usages?class=NoSuchThing")
       assert(unknownCode == 200 && json(unknown)("files") == Seq.empty && json(unknown)("totalFiles") == 0.0)
     } finally {

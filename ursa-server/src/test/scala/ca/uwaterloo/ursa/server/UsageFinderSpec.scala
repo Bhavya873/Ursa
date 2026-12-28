@@ -172,4 +172,45 @@ class UsageFinderSpec extends AnyFunSuite {
     assert(shown.totalLines == 25 && shown.lines.size == UsageFinder.maxLinesPerFile)
     assert(shown.lines.head.text.length == Searcher.maxLineLength)
   }
+
+  //the example of the one file that holds these lines after an import on line 1
+  private def exampleOf(lines: String*): Option[UsageExample] =
+    finderFor(user("r/one", "Main.java", lines: _*)).find("a.x.Token", 10).files.head.example
+
+  private def numbers(example: Option[UsageExample]): Seq[Int] = example.get.lines.map(_.number)
+
+  private def filler(n: Int): Seq[String] = (1 to n).map(i => "int f" + i + ";")
+
+  test("the example is the window with the most use lines, from two lines before its first use") {
+    //one use on line 4, three from line 24
+    val found = exampleOf((filler(2) ++ Seq("Token a;") ++ filler(19) ++ Seq("Token b;", "Token c;", "Token d;") ++ filler(20)): _*)
+    assert(numbers(found) == (22 to 33))
+    assert(found.get.complete)
+    val first = found.get.lines.find(_.number == 24).get
+    assert((first.text, first.matches) == (("Token b;", Seq((0, 5)))))
+    assert(found.get.lines.head.matches.isEmpty)
+  }
+
+  test("on a tie the earliest window wins") {
+    assert(numbers(exampleOf((Seq("Token a;") ++ filler(30) ++ Seq("Token b;")): _*)) == (2 to 13))
+  }
+
+  test("blank lines are trimmed from both ends and import and package lines are left out") {
+    assert(numbers(exampleOf("", "", "Token a;", "", "x();", "", "")) == (4 to 6))
+    assert(numbers(exampleOf("package p;", "import c.D;", "Token a;", "x();", "import c.E;", "y();")) == Seq(4, 5))
+  }
+
+  test("a long neighbouring line ends the window and a long use line is cut") {
+    val long = "x" * 301
+    assert(numbers(exampleOf("a();", long, "b();", "Token a;", "c();", long, "d();")) == Seq(4, 5, 6))
+    //a short use line is preferred over a long one
+    assert(numbers(exampleOf("Token a; " + long, "Token b;")) == Seq(3))
+    val cut = exampleOf("a();", "Token a; " + long, "b();").get
+    assert(!cut.complete && cut.lines.map(_.number) == Seq(3))
+    assert(cut.lines.head.text.length == Searcher.maxLineLength && cut.lines.head.matches == Seq((0, 5)))
+  }
+
+  test("a file that never uses the class has no example") {
+    assert(exampleOf("int x;").isEmpty)
+  }
 }
