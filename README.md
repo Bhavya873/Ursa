@@ -105,6 +105,21 @@ ursa usages Splitter --json   # the server's answer unchanged, fields in docs/se
 
 `URSA_URL` sets the server address (default `http://localhost:8080`). The shell removes quotes, so write a phrase as `ursa search '"new Token"'`. `usages` needs an index with import data. The exit code is 0 for an answer, also when nothing is found. Failures print one line on stderr and exit with another code.
 
+## Use it from an AI assistant
+`ursa mcp` is a local [MCP](https://modelcontextprotocol.io) server over stdio, so an assistant can look up real code before writing its own. It asks a running Ursa server, so start one first (see above).
+```
+scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests
+claude mcp add ursa -- /absolute/path/to/scripts/ursa mcp   # Claude Code; other MCP clients take the same command
+```
+It offers two read-only tools:
+
+| Tool | Argument | Answer |
+|---|---|---|
+| `search` | `query` | files that match the words, with repository, path, line numbers and code |
+| `usages` | `class` | how many files and repositories import the class, with example code; needs an index with import data |
+
+The answers are the same text that `ursa search` and `ursa usages` print. A tool answer is at most 20,000 characters. A longer one is cut, and ends with a note that asks for something narrower. `URSA_URL` sets the server address (default `http://localhost:8080`); with Claude Code, add `-e URSA_URL=<address>` before the `--`.
+
 ## Search your own folder
 ```
 scripts/mvn.sh -B clean package      # once, and again after updating Ursa
