@@ -43,6 +43,18 @@ export function stateOf(data) {
   return data.totalFiles ? "found" : "unused";
 }
 
+// What the page says when there are no files to list. With close names on offer, they are the hint.
+export function nothingText(data, cls) {
+  if (stateOf(data) === "unused") return data.name + " is in the index, but no indexed file imports it.";
+  return "No indexed file imports or declares " + cls + "."
+    + (data.suggestions.length ? "" : " Check the capital letters, or type the full name with its package.");
+}
+
+export function closeNote({ files, repos }) {
+  return files.toLocaleString("en-US") + (files === 1 ? " file" : " files")
+    + " in " + repos.toLocaleString("en-US") + (repos === 1 ? " repository" : " repositories");
+}
+
 export function fileCount(count) {
   return plural(count, "file");
 }

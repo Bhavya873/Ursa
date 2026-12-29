@@ -240,3 +240,10 @@ The second review found that a repo's own files were still ordered by token coun
 - No test covers the awk line of `make_ranks`. Run by hand on two made-up repos, it wrote `repos.tsv` in rank order with three columns, and an empty third column for the repo with no commit.
 - Not checked: a full pipeline run, and opening a link in a browser.
 - The current 40-repo index has two columns in `repos.tsv`, so its links stay on `HEAD` until it is rebuilt.
+
+## 2026-12-29: close names when nothing is found
+- Tests passed: `scripts/mvn.sh -B -q -pl ursa-server -am test` and `node --test ursa-server/src/test/js/*.mjs`.
+- Run read-only on `data/index-with-imports` (the 40-repo corpus with import data). First suggestion for typos in code search: `tokne` to `token`, `respnse` to `response`, `imutablelist` to `immutablelist`, `loggerfactroy` to `loggerfactory`, `retyr backof` to `retry backoff`. In class usage: `Spliter` to `Splitter`, `Optoinal` to `Optional`, `Futur` to `Future`, `Stirng` to `String`. `getHttpRespnse` and `zzqxjvwk` got none. Every request tried answered within 1 s.
+- Seen in headless Chrome at 1280 and 375 px, light and dark: typo, filter miss, typo with filter, dropped filter, no suggestion, class typo, wrong capitals, full class name. By keyboard: Tab reaches the first offer, Enter follows it and focus moves to the search box, Back restores the offers.
+- Weak: after a typo the lower offers can be rare words that are close only in spelling (`towne` for `tokne`). Offers for a dropped filter repeat the same note on every row. Class usage can list both `String` and `string`. The count line still says "0 files" above "No files match". The first offer is 14 Tab presses from the top of the page.
+- Not done: screen reader pass.

@@ -60,6 +60,57 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(hits.head.contains("commit") && hits.head("commit") == null)
   }
 
+  private def search(q: String, extra: String = ""): Map[String, Any] =
+    json(request("GET", "/api/search?q=" + URLEncoder.encode(q, "UTF-8") + extra)._2)
+
+  private def list(body: Map[String, Any], key: String): Seq[Map[String, Any]] =
+    body(key).asInstanceOf[Seq[Map[String, Any]]]
+
+  //every query offered must really return the number of files it promises
+  private def offered(q: String, extra: String = ""): (Seq[String], Seq[(String, String)]) = {
+    val body = search(q, extra)
+    assert(body("total") == 0.0, q)
+    val suggestions = list(body, "suggestions")
+    val without = list(body, "withoutFilter")
+    (suggestions ++ without).foreach { offer =>
+      val again = search(offer("query").asInstanceOf[String], if (extra.startsWith("&mode=")) extra else "")
+      assert(again("total") == offer("total") && again("total").asInstanceOf[Double] > 0, offer)
+    }
+    (suggestions.map(_("query").toString), without.map(o => (o("removed").toString, o("query").toString)))
+  }
+
+  test("a typo gets the close word from the index") {
+    assert(offered("tokne") == ((Seq("token"), Seq.empty)))
+    //parse and parser are both one edit away and in one file each, so the name decides
+    assert(offered("parsr")._1 == Seq("parse", "parser"))
+    assert(offered("respnse")._1 == Seq("response"))
+    assert(offered("Tokne lang:scala") == ((Seq("token lang:scala"), Seq.empty)))
+    assert(offered("parsr respnse", "&mode=or")._1 == Seq("parse response"))
+  }
+
+  test("the close word is offered without filters that leave it with nothing") {
+    assert(offered("respnse lang:scala")._1 == Seq("response"))
+  }
+
+  test("a filter that hides every match is offered for removal") {
+    assert(offered("max lang:scala") == ((Seq.empty, Seq(("lang:scala", "max")))))
+    //neither filter alone helps, so both go
+    assert(offered("max lang:scala repo:scala/lib") == ((Seq.empty, Seq(("lang:scala repo:scala/lib", "max")))))
+    //only the filter in the way is named
+    assert(offered("max path:Util lang:scala") == ((Seq.empty, Seq(("lang:scala", "max path:Util")))))
+    //the older lang parameter is a filter too
+    assert(offered("max", "&lang=scala") == ((Seq.empty, Seq(("lang:scala", "max")))))
+  }
+
+  test("nothing is offered when there is nothing close, or something was found") {
+    Seq("zzzznothing", "lang:scala", "x").foreach(q => {
+      val body = search(q)
+      assert(list(body, "suggestions").isEmpty && list(body, "withoutFilter").isEmpty, q)
+    })
+    val found = search("token")
+    assert(list(found, "suggestions").isEmpty && list(found, "withoutFilter").isEmpty)
+  }
+
   test("search without q is a 400 json error") {
     val (code, body) = request("GET", "/api/search")
     assert(code == 400)
@@ -115,6 +166,14 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
       assert(lines.forall(l => l("text").isInstanceOf[String]))
       val (unknownCode, unknown) = request("GET", "/api/usages?class=NoSuchThing")
       assert(unknownCode == 200 && json(unknown)("files") == Seq.empty && json(unknown)("totalFiles") == 0.0)
+      assert(list(json(unknown), "suggestions").isEmpty)
+      val typo = json(request("GET", "/api/usages?class=Tokn")._2)
+      assert(typo("totalFiles") == 0.0)
+      assert(list(typo, "suggestions") == Seq(Map("name" -> "Token", "files" -> 1.0, "repos" -> 1.0)))
+      list(typo, "suggestions").foreach(s => {
+        val again = json(request("GET", "/api/usages?class=" + s("name"))._2)
+        assert(again("totalFiles") == s("files") && list(again, "suggestions").isEmpty)
+      })
     } finally {
       base = previous
       other.stop()

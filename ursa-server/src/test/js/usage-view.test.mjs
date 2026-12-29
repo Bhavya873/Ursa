@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  copyText, countText, dedent, failureText, firstUseLine, otherNames, stateOf
+  closeNote, copyText, countText, dedent, failureText, firstUseLine, nothingText, otherNames, stateOf
 } from "../../main/resources/ui/usage-view.js";
 
 const line = (number, text, matches = []) => ({ line: number, text, matches });
@@ -56,4 +56,18 @@ test("failures are worded, and only the passing ones offer Retry", () => {
   assert.equal(failureText({ status: "timeout" }, "S").text, "The server took too long to answer.");
   assert.equal(failureText({ status: 429, retryAfter: "60" }, "S").text, "Too many requests. Try again in about 60 seconds.");
   assert.deepEqual(failureText(new TypeError("x"), "S"), { text: "Could not reach the server.", retry: true });
+});
+
+test("the capital letters hint is only given when no close name is", () => {
+  const unknown = { name: null, suggestions: [] };
+  assert.equal(nothingText(unknown, "Tokn"),
+    "No indexed file imports or declares Tokn. Check the capital letters, or type the full name with its package.");
+  assert.equal(nothingText({ name: null, suggestions: [{ name: "Token" }] }, "Tokn"), "No indexed file imports or declares Tokn.");
+  assert.equal(nothingText({ name: "p.Direct", totalFiles: 0, suggestions: [] }, "Direct"),
+    "p.Direct is in the index, but no indexed file imports it.");
+});
+
+test("a close class name is described by its files and repositories", () => {
+  assert.equal(closeNote({ files: 1, repos: 1 }), "1 file in 1 repository");
+  assert.equal(closeNote({ files: 1234, repos: 8 }), "1,234 files in 8 repositories");
 });

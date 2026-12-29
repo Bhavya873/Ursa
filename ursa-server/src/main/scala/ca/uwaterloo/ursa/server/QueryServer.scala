@@ -28,6 +28,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
   private val log = Logger.getLogger(getClass.getName)
   private val overlay = new DemoOverlay(Searcher.nextFreeDocId(store))
   private val searcher = new Searcher(store, config.rankWeight, overlay)
+  private val noResults = new NoResults(store, searcher)
   private lazy val usageFinder = new UsageFinder(store)
   private val limiter = new RateLimiter(config.ratePerMinute)
   private val workers = Executors.newFixedThreadPool(4)
@@ -142,6 +143,9 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     val start = System.nanoTime()
     val result = searcher.search(q, math.min(math.max(k, 1), config.maxK), mode, params.get("lang"))
     val tookMs = (System.nanoTime() - start) / 1e6
+    //only an empty result looks for something else to try
+    val help = if (result.total == 0 && result.query.terms.nonEmpty) noResults.help(q, result.mode, params.get("lang"))
+    else NoResultHelp(Seq.empty, Seq.empty)
     Map(
       "query" -> q,
       "mode" -> result.mode,
@@ -150,7 +154,9 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "total" -> result.total,
       "termStats" -> result.termStats.map { case (t, df) => Map("term" -> t, "df" -> df) },
       "tookMs" -> tookMs,
-      "hits" -> result.hits.map(hitJson)
+      "hits" -> result.hits.map(hitJson),
+      "suggestions" -> help.suggestions.map(s => Map("query" -> s.query, "total" -> s.total)),
+      "withoutFilter" -> help.withoutFilter.map(s => Map("removed" -> s.removed, "query" -> s.query, "total" -> s.total))
     )
   }
 
@@ -170,11 +176,13 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       case _ => throw new BadRequest("tests must be only")
     }
     val result = usageFinder.find(cls, math.min(math.max(k, 1), config.maxK), testsOnly)
+    val suggestions = if (result.totalFiles == 0) usageFinder.closeTo(cls) else Seq.empty
     Map(
       "class" -> result.cls,
       "name" -> result.name,
       "matches" -> result.matches.map(m => Map("name" -> m.name, "files" -> m.files, "repos" -> m.repos)),
       "totalFiles" -> result.totalFiles,
+      "suggestions" -> suggestions.map(m => Map("name" -> m.name, "files" -> m.files, "repos" -> m.repos)),
       "repos" -> result.repos.map { case (repo, files) => Map("repo" -> repo, "files" -> files) },
       "files" -> result.files.map(f => Map(
         "repo" -> f.repo, "path" -> f.path, "lang" -> f.lang, "license" -> f.license,

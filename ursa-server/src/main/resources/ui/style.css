@@ -258,7 +258,26 @@ button { font: inherit; color: inherit; }
 
 #message { padding-bottom: var(--s3); }
 
+/* close names and filters to remove, under an empty result on the search and usage pages */
+.offers-label { margin-top: var(--s4); color: var(--muted); font-size: 13px; }
+/* the counts line up in a column beside the links */
+.offers { display: grid; grid-template-columns: minmax(0, max-content) max-content; justify-content: start; column-gap: var(--s5); margin-top: var(--s1); }
+.offers li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: var(--s1) 0; }
+.offers a { overflow-wrap: anywhere; }
+.offers + .offers { margin-top: var(--s3); }
+/* the first offer is the one to take */
+.offers:first-of-type li:first-child a { font-size: 16px; font-weight: 500; }
+.offers-more { display: block; width: fit-content; margin-top: var(--s3); }
+
+@media (max-width: 40rem) {
+  /* a long name takes the whole row and its count goes under it */
+  .offers li { display: block; }
+  .offers li > span { display: block; }
+}
+
 .results { border-top: 1px solid var(--border); }
+/* with nothing listed the rule would divide nothing */
+.results:empty { border-top: 0; }
 .results.loading { opacity: 0.5; }
 
 .hit { padding: var(--s4) 0; border-bottom: 1px solid var(--border); }

@@ -73,6 +73,21 @@ export function applySearch(screen, q, mode, { search, reflect }) {
   else reflect(next.q);
 }
 
+const filesText = (n) => n.toLocaleString("en-US") + (n === 1 ? " file" : " files");
+
+// The offers under an empty result: close words, then filters to remove, each with its number of files.
+// A close word may only work without some filter, so the note says which one its query leaves out.
+export function helpRows(q, data) {
+  const asked = readFilters(q);
+  const close = data.suggestions.map(({ query, total }) => {
+    const kept = readFilters(query);
+    const dropped = FILTER_KEYS.filter((key) => asked[key] && !kept[key]).map((key) => key + ":" + asked[key]);
+    return { query, note: filesText(total) + (dropped.length ? ", without " + dropped.join(" ") : "") };
+  });
+  const remove = data.withoutFilter.map(({ query, removed, total }) => ({ query, removed, note: filesText(total) }));
+  return { close, remove };
+}
+
 // What to say when a search returns nothing. terms are the words the server searched for: it drops
 // some, such as "x" or "===", so none left does not mean the query was filters alone.
 export function emptyNote(q, terms, mode) {

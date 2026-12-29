@@ -5,10 +5,10 @@
 //   "rate limiter"  -> guava RateLimiterTest.java, RateLimiter.java (guava/src), RateLimiter.java (android/guava/src)
 //   "loading cache" -> guava LoadingCache.java, ForwardingLoadingCache.java, EmptyCachesTest.java
 //   "splitter"      -> guava Splitter.java (guava/src), Splitter.java (android/guava/src), SplitterTest.java
-import { clear, el } from "./dom.js";
+import { clear, el, offerList } from "./dom.js";
 import { cachedHealth, describeError, relatedApi, searchApi, startRequest, wasCancelled } from "./api.js";
 import { foldHits, renderRow } from "./results.js";
-import { applySearch, emptyNote, normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "./query.js";
+import { applySearch, emptyNote, helpRows, normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "./query.js";
 
 const input = document.querySelector("#q");
 const intro = document.querySelector("#intro");
@@ -220,7 +220,7 @@ function render(res, signal, rankWeight) {
     list.append(renderRow(row, res.termStats, rankWeight, state.q));
   }
   suggestRepos(res.hits);
-  if (res.hits.length === 0) showEmpty(res.terms);
+  if (res.hits.length === 0) showEmpty(res);
   // with nothing found, a related term under the same filters would mostly lead nowhere
   if (res.hits.length) loadRelated(res, signal);
   else hide(relatedEl);
@@ -231,8 +231,10 @@ function suggestRepos(hits) {
   document.querySelector("#repos").replaceChildren(...[...seenRepos].sort().map((repo) => el("option", { value: repo })));
 }
 
-function showEmpty(terms) {
-  const note = emptyNote(state.q, terms, state.mode);
+function showEmpty(res) {
+  const note = emptyNote(state.q, res.terms, state.mode);
+  const { close, remove } = helpRows(state.q, res);
+  const link = (q, attrs, children) => el("a", { href: urlFor({ ...state, q }), "data-nav": "", ...attrs }, children);
   // Clear filters is in the filter row just above, so it is not repeated here
   const actions = [];
   if (note.anyWord) {
@@ -241,7 +243,25 @@ function showEmpty(terms) {
       focusFilters();
     }]);
   }
-  showMessage(note.text, actions, false);
+  const offered = close.length || remove.length;
+  showMessage(note.text, offered ? [] : actions, false);
+  if (!offered) return;
+  if (close.length) {
+    message.append(el("p", { class: "offers-label", text: "Close names:" }),
+      offerList(close.map((row) => ({ link: link(row.query, { class: "mono", text: row.query }), note: row.note }))));
+  }
+  if (remove.length) {
+    message.append(offerList(remove.map((row) => ({
+      link: link(row.query, {}, ["Remove ", el("span", { class: "mono", text: row.removed })]),
+      note: row.note
+    }))));
+  }
+  // after the offers, which are known to find files
+  for (const [label, onClick] of actions) {
+    const action = el("button", { type: "button", class: "linkish offers-more", text: label });
+    action.addEventListener("click", onClick);
+    message.append(action);
+  }
 }
 
 // ---- related terms ----
