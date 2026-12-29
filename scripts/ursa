@@ -1,6 +1,7 @@
 #!/bin/sh
 # search Ursa from the terminal through a running server (URSA_URL, default http://localhost:8080)
 # usage: ursa search <words...> | ursa usages <class>, each with --json
+# ursa mcp serves search and usages to an AI assistant (MCP over stdio)
 # ursa open <folder> indexes a local folder and serves Ursa on it (scripts/open-folder.sh)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,4 +15,9 @@ if [ "${1:-}" = open ]; then
   exec bash "$here/open-folder.sh" "$@"
 fi
 . "$here/lib-java.sh"
-exec "$java_bin" -cp "$jar" ca.uwaterloo.ursa.server.UrsaCli "$@"
+main=UrsaCli
+if [ "${1:-}" = mcp ]; then
+  shift
+  main=UrsaMcp
+fi
+exec "$java_bin" -cp "$jar" "ca.uwaterloo.ursa.server.$main" "$@"

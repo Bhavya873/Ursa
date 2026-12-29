@@ -271,3 +271,8 @@ The second review found that a repo's own files were still ordered by token coun
 - `mktemp -d` on macOS can ignore `TMPDIR`, so the template names it.
 - Tests passed: `scripts/mvn.sh -B -q clean package`, `node --test ursa-server/src/test/js/*.mjs`, `scripts/test-open-folder.sh`.
 - Not done: no run on Linux, and no run on a large folder, so there are no timings.
+
+## 2026-12-29: MCP server
+- Tests passed: `scripts/mvn.sh -B -q -pl ursa-server -am package`.
+- Ran `scripts/ursa mcp` with piped `initialize`, `tools/list` and `tools/call` messages against local servers, once from another directory: `search` on the 40-repo index, the "no import data" error for `usages` there, `usages` on the local index with import data, and the error with no server. File sizes and modification times under both indexes were the same before and after.
+- Not done: no real assistant or MCP client was connected, so the tools were not tried by a model. The stateless `2026-07-28` messages are covered by tests only.

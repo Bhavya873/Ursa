@@ -121,3 +121,12 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Repo name:** the bare folder name. An `owner/repo` shaped name would make the pages build GitHub links that send a private path when clicked.
 - **Licences:** `--permissive-only` is not passed, since your own code may have no licence file.
 - **Not included:** opening a browser, PageRank, related terms, several folders, watching for changes.
+
+## 2026-12-29: MCP server for assistants
+- **Choice:** `ursa mcp` (`UrsaMcp`) is written in Scala in `ursa-server`, over stdio, with two read-only tools. Like the terminal command it is a client of the HTTP API (`UrsaClient`, shared by both).
+- **Replaces:** the `GUIDELINE.md` Phase 13 sketch (TypeScript or Python SDK, file reading, result options).
+- **Why not an SDK:** the client, text and JSON code already exist, so there is no new dependency or runtime. The cost is that protocol changes must be followed by hand.
+- **Protocol:** `2026-07-28` (stateless, `server/discover`) and, since clients may still open with `initialize`, `2025-11-25`, `2025-06-18` and `2024-11-05`. `2025-03-26` is not listed because it requires JSON-RPC batches.
+- **Text, not JSON:** tool answers are the `CliText` lines, which are short and already drop control characters.
+- **Size limit:** 20,000 characters of tool text, errors included (`UrsaMcp.maxTextChars`). The number is a design choice, not a measurement.
+- **Not included:** other tools, result count or language options, an HTTP transport, and starting the Ursa server.
