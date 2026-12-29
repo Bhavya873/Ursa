@@ -50,6 +50,16 @@ class UsageFinderSpec extends AnyFunSuite {
 
   private def paths(usages: Usages): Set[String] = usages.files.map(_.path).toSet
 
+  test("a cancelled request stops before reading files") {
+    //a.x has wildcard importers, so their texts would be read
+    Thread.currentThread().interrupt()
+    try {
+      intercept[InterruptedException](new UsageFinder(store).find("a.x.Token", 50))
+    } finally {
+      Thread.interrupted()
+    }
+  }
+
   test("same named classes in different packages are kept apart") {
     val first = finder.find("a.x.Token", 50)
     assert(paths(first) == Set("Direct.java", "Renamed.scala", "Static.java", "Wild.java"))
