@@ -2,17 +2,13 @@ package ca.uwaterloo.ursa.server
 
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.nio.charset.StandardCharsets
 
 import ca.uwaterloo.ursa.common.ImportCodec
 import ca.uwaterloo.ursa.common.ImportDecl
-import com.sun.net.httpserver.HttpServer
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.funsuite.AnyFunSuite
 
-class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll {
+class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll with ServerStubs {
 
   private val config = ServerConfig.fromEnv(Map("PORT" -> "0", "HOST" -> "127.0.0.1", "URSA_RATE_PER_MIN" -> "1000"))
   private val parser = FixtureIndex.docs.find(_.path == "tools/Parser.java").get
@@ -33,27 +29,6 @@ class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll {
     val err = new ByteArrayOutputStream()
     val code = UrsaCli.run(args, at, new PrintStream(out, true, "UTF-8"), new PrintStream(err, true, "UTF-8"), readTimeout)
     Run(code, out.toString("UTF-8"), err.toString("UTF-8"))
-  }
-
-  //a server that answers every request the same way
-  private def withStub(status: Int, body: String, delayMillis: Int = 0)(check: String => Unit): Unit = {
-    val stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
-    stub.createContext("/", exchange => {
-      Thread.sleep(delayMillis)
-      val bytes = body.getBytes(StandardCharsets.UTF_8)
-      exchange.sendResponseHeaders(status, if (bytes.isEmpty) -1 else bytes.length)
-      exchange.getResponseBody.write(bytes)
-      exchange.close()
-    })
-    stub.start()
-    try check("http://127.0.0.1:" + stub.getAddress.getPort) finally stub.stop(0)
-  }
-
-  private def closedAddress(): String = {
-    val socket = new ServerSocket(0)
-    val port = socket.getLocalPort
-    socket.close()
-    "http://127.0.0.1:" + port
   }
 
   private def assertFailed(run: Run, message: String): Unit = {
@@ -164,7 +139,8 @@ class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll {
 
   test("--help lists the commands") {
     val all = ursa(Seq("--help"))
-    assert(all.code == 0 && all.out.contains("usages") && all.out.contains("ursa open <folder>") && all.out.contains("URSA_URL"), all.out)
+    assert(all.code == 0 && all.out.contains("usages") && all.out.contains("ursa open <folder>") &&
+      all.out.contains("ursa mcp") && all.out.contains("URSA_URL"), all.out)
     val one = ursa(Seq("usages", "--help"))
     assert(one.code == 0 && one.out.contains("--json"), one.out)
   }
