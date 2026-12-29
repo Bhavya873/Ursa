@@ -203,12 +203,8 @@ Top 10, the same index and question set for every run.
 ## 2026-12-28: usages order changed after review
 The review failed the unchanged order: the task asks for short, clear, non-test code first. Same index and question set as the runs above.
 
-| Order | Questions with a hit | Mean share | Mean reciprocal rank | File |
-|---|---|---|---|---|
-| before | 15 of 20 | 0.508 | 0.386 | `usage-score.json` |
-| after | 16 of 20 | 0.533 | 0.449 | `usage-score-after.json` |
+The order was changed. The table first recorded here was superseded and has been removed; the current score is in the next entry.
 
-- This "after" replaces the one in the entry above.
 - Several orders were tried to find it; see "usages order, short code first" in `DECISIONS.md`.
 
 
