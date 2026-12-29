@@ -126,11 +126,11 @@ step importgraph run ca.uwaterloo.ursa.graph.ImportGraph --input "$corpus" --out
 step pagerank run ca.uwaterloo.ursa.graph.PageRank --input "$work/graph/adjacency" --output "$work/pr" --ids "$work/graph/ids" \
   --top20 "$results_tmp/pagerank-top20.csv" --checkpoint-every 5
 
-# repo ranks, best first (EnrichJoins reads repo_rank.tsv from the corpus directory), and repos.tsv: repo and licence in rank order
+# repo ranks, best first (EnrichJoins reads repo_rank.tsv from the corpus directory), and repos.tsv: repo, licence and commit in rank order
 make_ranks() {
   cat "$work"/pr/repoRank/part-* | sort -t$'\t' -k2,2gr > "$work/repo_rank.tsv"
   cp "$work/repo_rank.tsv" "$corpus/repo_rank.tsv"
-  awk -F'\t' 'NR == FNR { lic[$1] = $2; next } { print $1 "\t" lic[$1] }' "$work/licenses.tsv" "$work/repo_rank.tsv" > "$work/repos.tsv"
+  awk -F'\t' 'NR == FNR { lic[$1] = $2; sha[$1] = $3; next } { print $1 "\t" lic[$1] "\t" sha[$1] }' "$work/licenses.tsv" "$work/repo_rank.tsv" > "$work/repos.tsv"
 }
 step ranks make_ranks
 step joins run ca.uwaterloo.ursa.joins.EnrichJoins --input "$corpus" --output "$work/joins" --results "$results_tmp" --input-label "$label"

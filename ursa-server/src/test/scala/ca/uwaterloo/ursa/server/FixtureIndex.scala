@@ -38,11 +38,14 @@ object FixtureIndex {
 
   val repoRank: Map[String, Double] = Map("apache/commons" -> 0.9, "scala/lib" -> 0.2, "mit/tools" -> 0.5)
   val licenses: Map[String, String] = Map("apache/commons" -> "Apache-2.0", "scala/lib" -> "Apache-2.0", "mit/tools" -> "MIT")
+  //made-up commit ids, written only when a test asks for the third column of repos.tsv
+  val commits: Map[String, String] = Map("apache/commons" -> "a" * 40, "scala/lib" -> "b" * 40, "mit/tools" -> "c" * 40)
 
   //compressContent false writes the older content.jsonl layout, true writes content.bin and content.idx
   //imports None writes no imports.tsv, like an index built before import data
   def create(dir: File, withOptional: Boolean = true, compressContent: Boolean = true,
-             docs: Seq[FixtureDoc] = docs, imports: Option[Seq[(FixtureDoc, ImportDecl)]] = None): File = {
+             docs: Seq[FixtureDoc] = docs, imports: Option[Seq[(FixtureDoc, ImportDecl)]] = None,
+             commits: Map[String, String] = Map.empty): File = {
     dir.mkdirs()
     imports.foreach(rows => write(new File(dir, ImportCodec.fileName),
       rows.map { case (d, decl) => ImportCodec.line(d.docId, decl) + "\n" }.mkString))
@@ -69,7 +72,7 @@ object FixtureIndex {
         ",\"numTerms\":" + byTerm.size + ",\"generation\":\"fixture\"}")
     if (withOptional) {
       write(new File(dir, "repo_rank.tsv"), repoRank.map { case (r, s) => r + "\t" + s }.mkString("\n") + "\n")
-      write(new File(dir, "repos.tsv"), licenses.map { case (r, l) => r + "\t" + l }.mkString("\n") + "\n")
+      write(new File(dir, "repos.tsv"), licenses.map { case (r, l) => r + "\t" + l + commits.get(r).map("\t" + _).getOrElse("") }.mkString("\n") + "\n")
       write(new File(dir, "related-terms.jsonl"),
         "{\"term\":\"http\",\"related\":[{\"term\":\"response\",\"pmi\":1.2},{\"term\":\"client\",\"pmi\":0.8}]}\n")
       new File(dir, "results").mkdirs()

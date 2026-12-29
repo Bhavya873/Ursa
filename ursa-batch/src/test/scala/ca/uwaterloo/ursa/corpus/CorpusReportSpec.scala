@@ -53,7 +53,7 @@ class CorpusReportSpec extends AnyFunSuite {
       //repos are sorted by name
       assert(json.indexOf("a/one") < json.indexOf("b/two") && json.indexOf("b/two") < json.indexOf("c/three"))
       assert(json.contains("\"headSha\": \"aaa\"") && json.contains("\"totalBytes\": 300"))
-      assert(text(licenses) == "a/one\tApache-2.0\nb/two\tMIT\nc/three\tApache-2.0\n")
+      assert(text(licenses) == "a/one\tApache-2.0\taaa\nb/two\tMIT\tbbb\nc/three\tApache-2.0\tccc\n")
     } finally {
       spark.stop()
     }

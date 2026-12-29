@@ -178,6 +178,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "repos" -> result.repos.map { case (repo, files) => Map("repo" -> repo, "files" -> files) },
       "files" -> result.files.map(f => Map(
         "repo" -> f.repo, "path" -> f.path, "lang" -> f.lang, "license" -> f.license,
+        "commit" -> store.commitOf(f.repo),
         "importLine" -> f.importLine, "wildcard" -> f.wildcard, "totalLines" -> f.totalLines,
         "lines" -> f.lines.map(usageLineJson),
         "example" -> f.example.map(x => Map("lines" -> x.lines.map(usageLineJson), "complete" -> x.complete))
@@ -209,6 +210,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       "path" -> doc.path,
       "lang" -> doc.lang,
       "license" -> (if (demoDoc.isDefined) Some(DemoOverlay.license) else store.licenseOf(doc.repo)),
+      "commit" -> (if (demoDoc.isDefined) None else store.commitOf(doc.repo)),
       "demo" -> demoDoc.isDefined,
       "lines" -> lines.map(_._1),
       //[line number, [[start, end], ...]] for the lines that match
@@ -252,6 +254,7 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     "path" -> hit.path,
     "lang" -> hit.lang,
     "license" -> hit.license,
+    "commit" -> (if (hit.demo) None else store.commitOf(hit.repo)),
     "score" -> Map("bm25" -> hit.bm25, "repoRank" -> hit.repoRank, "final" -> hit.score),
     "demo" -> hit.demo,
     "matchedTerms" -> hit.matchedTerms,

@@ -37,7 +37,7 @@ Each prints `STEP name rc=0 secs=N` when it ends. The script stops at the first 
 - `reposFailed` is the repos of the `-r` repo list that are neither indexed nor excluded, so it does not grow when the build is rerun. `failed.txt` is only a log (emptied at the start of each `build-corpus-batched.sh` run); `-f` is counted only when there is no `-r`.
 - `licenseCounts` counts the indexed repos; the excluded repos are counted in `excludedLicenseCounts`.
 
-`repos.tsv` (repo and licence, in rank order) is made from the same parquet rows.
+`repos.tsv` (repo, licence and commit, tab separated, in rank order) is made from the same parquet rows. The commit is the `HEAD` of the clone the corpus was built from, empty when it could not be read; the server uses it for GitHub links. An existing merged corpus already holds it, so no new clone is needed.
 
 ## Licences
 Only repos detected as Apache-2.0, MIT or BSD are kept (`--permissive-only`, on by default in `build-corpus-batched.sh`, `-a` turns it off). A repo with no top level `LICENSE*`, `LICENCE*` or `COPYING*` file (`none`) or with a licence the detector does not recognise (`other`, e.g. GPL) is excluded, and listed with its licence and file count under `excludedRepos` in the stats. With several licence files the permissive one counts, so LICENSE-APACHE plus LICENSE-MIT is Apache-2.0. `CorpusBuilder` applies the filter before its duplicate check, so a permissive repo keeps a file it shares with an excluded repo of the same batch; `MergeCorpus` applies it again for batches built without it (a file such a batch gave to an excluded repo is already lost).

@@ -23,7 +23,7 @@ object CorpusReport {
     val label = opt[String](descr = "value of the \"input\" field", required = true)
     val repoList = opt[String](descr = "repo list file the corpus was built from, recorded as repoList", required = false)
     val failed = opt[String](descr = "failed.txt of the batched build, one repo per line; counted as reposFailed only without --repo-list (a missing file counts as 0); with a repo list the failed repos are the listed ones that are neither indexed nor excluded", required = false)
-    val licenses = opt[String](descr = "also write a tab separated repo/licence file here", required = false)
+    val licenses = opt[String](descr = "also write a tab separated repo/licence/commit file here", required = false)
     verify()
   }
 
@@ -105,7 +105,7 @@ object CorpusReport {
     }
     writeFile(args.output(), toJson(args.label(), args.repoList.toOption, failed, merged, repos, excluded))
     if (args.licenses.isSupplied) {
-      writeFile(args.licenses(), repos.map(r => r.repo + "\t" + r.license + "\n").mkString)
+      writeFile(args.licenses(), repos.map(r => r.repo + "\t" + r.license + "\t" + r.headSha + "\n").mkString)
     }
     log.info("Repos indexed: " + repos.size + ", excluded: " + excluded.size + ", failed: " + failed)
     spark.stop()

@@ -97,7 +97,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 ## Known limits
 
 - Keyword search only: use words that appear in the code.
-- Class usage GitHub links point at `HEAD` (the index stores no commit id), so a line may have moved since indexing. The link to the file inside Ursa is exact.
+- GitHub links open the commit that was indexed (third column of `repos.tsv`), so a `#L` anchor points at the line shown. An index without that column, or a repo with no recorded commit, links `HEAD`, where a line may have moved since indexing. Search result and file page links open the top of the file.
 - A class usage example is a window of lines chosen by position, not a whole statement or method. It can start or end in the middle of one, or include unrelated neighbouring code and comments.
 - Repo rank is per repository, not per file, and measures import popularity, not quality.
 - The screen reader pass has not been done; labels, `role` status and alert, and native `details` are used.
