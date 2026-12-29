@@ -35,7 +35,7 @@ object ServerConfig {
       rankWeight = read("URSA_RANK_WEIGHT", "1.0", "a number, 0 or more")(v =>
         Try(v.toDouble).toOption.filter(w => w >= 0 && !w.isInfinite)),
       maxBodyBytes = positive("URSA_MAX_BODY_BYTES", "20480"),
-      timeoutMillis = positive("URSA_TIMEOUT_MS", "5000").toLong,
+      timeoutMillis = read("URSA_TIMEOUT_MS", "5000", "a whole number above 0")(v => Try(v.toLong).toOption.filter(_ > 0)),
       ratePerMinute = positive("URSA_RATE_PER_MIN", "120"),
       trustProxy = flag("URSA_TRUST_PROXY", "false"),
       maxK = positive("URSA_MAX_K", "50"),

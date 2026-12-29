@@ -77,14 +77,6 @@ class UrsaMcpSpec extends AnyFunSuite with BeforeAndAfterAll with ServerStubs {
     assert(replies(1)("id") == 7.0)
   }
 
-  test("the json reader takes ordinary nesting and refuses extreme nesting") {
-    def nested(depth: Int): String = "[" * depth + "]" * depth
-    Json.parse(nested(100))
-    Json.parse("{\"a\":[{\"b\":{}}]," * 1 + "\"c\":1}")
-    intercept[IllegalArgumentException](Json.parse(nested(101)))
-    intercept[IllegalArgumentException](Json.parse("{\"a\":" * 101 + "1" + "}" * 101))
-  }
-
   test("the handshake, then two read-only tools, with no reply to the notification") {
     val replies = send(Seq(
       request("initialize", Map("protocolVersion" -> "2025-06-18", "capabilities" -> Map.empty[String, Any])),

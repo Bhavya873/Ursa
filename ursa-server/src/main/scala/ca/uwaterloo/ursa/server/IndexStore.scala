@@ -162,7 +162,10 @@ object IndexStore {
     }
     val source = Source.fromFile(file, "UTF-8")
     val text = try source.mkString finally source.close()
-    val map = Json.parse(text).asInstanceOf[Map[String, Any]]
+    val map = Json.parse(text) match {
+      case fields: Map[_, _] => fields.asInstanceOf[Map[String, Any]]
+      case _ => throw new IllegalArgumentException(file + " must hold a JSON object")
+    }
     def num(key: String): Double = map.get(key) match {
       case Some(d: Double) => d
       case Some(s: String) => parseDouble(s)

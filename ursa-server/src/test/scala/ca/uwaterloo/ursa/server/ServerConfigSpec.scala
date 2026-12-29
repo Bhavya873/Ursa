@@ -22,6 +22,10 @@ class ServerConfigSpec extends AnyFunSuite {
     }
   }
 
+  test("a timeout longer than an Int holds is accepted") {
+    assert(ServerConfig.fromEnv(Map("URSA_TIMEOUT_MS" -> "3000000000")).timeoutMillis == 3000000000L)
+  }
+
   test("URSA_RATE_PER_MIN overrides the default") {
     assert(ServerConfig.fromEnv(Map("URSA_RATE_PER_MIN" -> "7")).ratePerMinute == 7)
   }
