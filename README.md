@@ -132,6 +132,7 @@ Every number below comes from a file in `results/`; the Source column names it. 
 | Import graph edge coverage, cluster run | 0.34 | pilot-9-repos | `cluster-importgraph-stats.json` |
 | PageRank top 20 files | all 20 are in the file; first three: `google/guava` `GwtCompatible.java` (0.023), `assertj/assertj` `Assertions.java` (0.014), `assertj/assertj` `util/Preconditions.java` (0.011) | corpus-40-repos | `pagerank-top20.csv` |
 | Query latency p50 / p95 / p99 | 17.5 / 51.9 / 108.1 ms (mean 23.0, max 108.7) | corpus-40-repos | `query-latency.json` |
+| Quoted phrase latency p50 / max | 1778.8 / 3395.9 ms (15 phrases, many chosen to be slow; in-process, excludes HTTP) | corpus-40-repos-phrases | `phrase-latency.json` |
 | Index build, 1 worker (2 cores) vs 2 workers (4 cores), 4 partitions | median 60.3 s (3 runs) vs 42.9 s (2 runs) | pilot-9-repos, cluster | `scaling.json` |
 
 Query latency is in-process, single thread, warm JVM, and excludes HTTP and the network (the file's `note`). It covers 51 queries from `eval/queries.txt`, 1 warm-up pass and 5 timed passes (255 samples), `k` 10, AND mode, on an 8-core arm64 JVM with a 1 GB heap. It is the time of `Searcher.search`, not of a request to the deployed server.
@@ -154,7 +155,7 @@ The scaling runs are on one laptop where the workers, the driver and the emulate
 - The index covers 40 chosen repos, not all of open source.
 - The cluster is `docker compose` on one host with shared cores, so scaling numbers are single-host and not a real multi-machine result. The scaling, cluster and snippet-compression rows use the 9-repo pilot, and the pairs vs stripes rows use synthetic input.
 - No regex search.
-- No phrase queries (the index stores no positions).
+- A quoted phrase is checked by reading the files that hold its words (the index stores no positions), so phrases of common words are the slowest searches. Part of an identifier is not matched.
 - The import graph is resolved by path suffix and misses wildcard and static imports; edge coverage is 0.46 on the 40 repos.
 - Java and Scala only. The index is rebuilt in full by a batch job; there is no incremental update.
 

@@ -247,3 +247,9 @@ The second review found that a repo's own files were still ordered by token coun
 - Seen in headless Chrome at 1280 and 375 px, light and dark: typo, filter miss, typo with filter, dropped filter, no suggestion, class typo, wrong capitals, full class name. By keyboard: Tab reaches the first offer, Enter follows it and focus moves to the search box, Back restores the offers.
 - Weak: after a typo the lower offers can be rare words that are close only in spelling (`towne` for `tokne`). Offers for a dropped filter repeat the same note on every row. Class usage can list both `String` and `string`. The count line still says "0 files" above "No files match". The first offer is 14 Tab presses from the top of the page.
 - Not done: screen reader pass.
+
+## 2026-12-29: quoted phrases
+- Tests passed: `scripts/mvn.sh -B -q -pl ursa-server -am test` and `node --test ursa-server/src/test/js/*.mjs`.
+- Measured with `scripts/bench-queries.sh` on the 40-repo index into `results/phrase-latency.json`. The load on the machine was high from other work. A second run under even higher load was stopped before it wrote the file.
+- Served the 40-repo index with `scripts/start-server.sh` (read only): every phrase tried answered 200. File sizes and modification times under the index were the same before and after.
+- Not done: the search page was not looked at in a browser.
