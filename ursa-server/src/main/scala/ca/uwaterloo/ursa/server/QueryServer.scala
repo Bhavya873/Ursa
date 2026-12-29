@@ -131,7 +131,8 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     "numRepos" -> store.numRepos,
     "rankWeight" -> config.rankWeight,
     "generation" -> store.stats.generation,
-    "subset" -> true
+    "subset" -> !config.ownFolder,
+    "ownFolder" -> config.ownFolder
   )
 
   private def search(params: Map[String, String]): Map[String, Any] = {

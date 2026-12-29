@@ -17,6 +17,7 @@ import scala.util.control.NonFatal
 
 //the ursa terminal command, a client of the http api that never opens an index
 //run: scripts/ursa search <words...> or scripts/ursa usages <class>
+//scripts/ursa open <folder> is handled by the launcher script and only listed here
 object UrsaCli {
 
   val defaultServer = "http://localhost:8080"
@@ -29,7 +30,7 @@ object UrsaCli {
   private class Failure(message: String, val exitCode: Int = 1) extends Exception(message)
 
   private class Conf(args: Seq[String]) extends ScallopConf(args) {
-    banner("Usage: ursa search <words...> | ursa usages <class>\nThe server is URSA_URL, default " + defaultServer)
+    banner("Usage: ursa search <words...> | ursa usages <class>\n       ursa open <folder>   index a local folder and serve Ursa on it\nThe server is URSA_URL, default " + defaultServer)
 
     val search = new Subcommand("search") {
       descr("search the indexed code")
@@ -99,7 +100,7 @@ object UrsaCli {
     case Some(conf.usages) =>
       val name = required(conf.usages.name(), "a class name")
       Request("/api/usages?class=" + encode(name), conf.usages.json(), CliText.usages(_, name))
-    case _ => throw new Failure("give a command, search or usages (see ursa --help)", 2)
+    case _ => throw new Failure("give a command: open, search or usages (see ursa --help)", 2)
   }
 
   private def required(input: String, what: String): String = {

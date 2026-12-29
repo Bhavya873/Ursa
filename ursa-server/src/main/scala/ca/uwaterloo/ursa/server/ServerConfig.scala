@@ -10,7 +10,8 @@ case class ServerConfig(host: String,
                         ratePerMinute: Int,
                         trustProxy: Boolean,
                         maxK: Int,
-                        demoOverlay: Boolean = true)
+                        demoOverlay: Boolean = true,
+                        ownFolder: Boolean = false)
 
 object ServerConfig {
 
@@ -26,7 +27,9 @@ object ServerConfig {
       ratePerMinute = get("URSA_RATE_PER_MIN", "120").toInt,
       trustProxy = get("URSA_TRUST_PROXY", "false").toBoolean,
       maxK = get("URSA_MAX_K", "50").toInt,
-      demoOverlay = get("URSA_DEMO_OVERLAY", "true").toBoolean
+      demoOverlay = get("URSA_DEMO_OVERLAY", "true").toBoolean,
+      //set by scripts/open-folder.sh, the index is the user's own folder and not public repositories
+      ownFolder = get("URSA_OWN_FOLDER", "false").toBoolean
     )
   }
 }

@@ -66,15 +66,22 @@ object CorpusBuilder {
     longest > 2000 || (text.length > 1000 && avg > 200)
   }
 
-  //decides what to do with a file, empty string means keep
-  def skipReason(path: String, bytes: Array[Byte]): String = {
+  //the rules that need only the path and size, so a skipped file is never read; empty string means read it
+  def skipWithoutReading(path: String, sizeBytes: Long): String = {
     if (inSkippedDir(path)) {
       "excludedDir"
     } else if (getLang(path) == "") {
       "otherExtension"
-    } else if (bytes.length > maxFileBytes) {
+    } else if (sizeBytes > maxFileBytes) {
       "tooLarge"
-    } else if (isBinary(bytes)) {
+    } else {
+      ""
+    }
+  }
+
+  //the rules that need the content, empty string means keep
+  def skipForContent(bytes: Array[Byte]): String = {
+    if (isBinary(bytes)) {
       "binary"
     } else {
       val text = new String(bytes, StandardCharsets.UTF_8)
@@ -152,6 +159,12 @@ object CorpusBuilder {
     }
   }
 
+  //the input folder itself as the only repo, named after the folder
+  def singleRepo(input: String): (String, String) = {
+    val folder = Paths.get(input).toAbsolutePath.normalize
+    (folder.getFileName.toString, folder.toString)
+  }
+
   //all regular files of a repo as relative paths, without walking .git
   def listFiles(dir: File, prefix: String): Seq[String] = {
     val children = Option(dir.listFiles()).getOrElse(Array[File]()).sortBy(_.getName)
@@ -170,12 +183,19 @@ object CorpusBuilder {
   //reads every file of one repo and says whether it is kept
   def readRepo(repo: String, repoDir: String): Seq[Candidate] = {
     listFiles(new File(repoDir), "").map { rel =>
-      val bytes = Files.readAllBytes(Paths.get(repoDir, rel))
-      val reason = skipReason(rel, bytes)
-      if (reason == "") {
-        Candidate(repo, rel, sha256(bytes), getLang(rel), bytes.length.toLong, new String(bytes, StandardCharsets.UTF_8), "")
+      val file = Paths.get(repoDir, rel)
+      val sizeBytes = Files.size(file)
+      val skippedUnread = skipWithoutReading(rel, sizeBytes)
+      if (skippedUnread != "") {
+        Candidate(repo, rel, "", getLang(rel), sizeBytes, "", skippedUnread)
       } else {
-        Candidate(repo, rel, "", getLang(rel), bytes.length.toLong, "", reason)
+        val bytes = Files.readAllBytes(file)
+        val reason = skipForContent(bytes)
+        if (reason == "") {
+          Candidate(repo, rel, sha256(bytes), getLang(rel), sizeBytes, new String(bytes, StandardCharsets.UTF_8), "")
+        } else {
+          Candidate(repo, rel, "", getLang(rel), sizeBytes, "", reason)
+        }
       }
     }
   }
@@ -208,12 +228,12 @@ object CorpusBuilder {
 
   //runs the whole job on a spark context; with permissiveOnly the files of repos whose licence is not Apache-2.0, MIT or BSD
   //are dropped before the duplicate check, so a file shared with a permissive repo stays in that repo
-  def buildCorpus(sc: SparkContext, input: String, output: String, statsPath: String, permissiveOnly: Boolean = false): Unit = {
+  def buildCorpus(sc: SparkContext, input: String, output: String, statsPath: String, permissiveOnly: Boolean = false, oneRepo: Boolean = false): Unit = {
     val outputDir = new Path(output)
     outputDir.getFileSystem(sc.hadoopConfiguration).delete(outputDir, true)
 
     //one task per repo reads and classifies its files
-    val repos = listRepos(input)
+    val repos = if (oneRepo) Array(singleRepo(input)) else listRepos(input)
     val licenses = repos.map { case (repo, dir) => (repo, repoLicense(new File(dir))) }.toMap
     val excludedLicense = if (permissiveOnly) licenses.filterNot { case (_, license) => MergeCorpus.permissiveLicenses.contains(license) } else Map[String, String]()
     val candidates = sc.parallelize(repos.toSeq, math.max(1, repos.length)).flatMap { case (repo, dir) => readRepo(repo, dir) }.cache()
@@ -261,12 +281,13 @@ object CorpusBuilder {
 
     log.info("Input: " + args.input())
     log.info("Output: " + args.output())
+    log.info("Single repo: " + args.singleRepo())
 
     val conf = Config.sparkConf("CorpusBuilder", args)
     val sc = new SparkContext(conf)
     sc.setLogLevel("warn")
 
-    buildCorpus(sc, args.input(), args.output(), args.stats(), args.permissiveOnly())
+    buildCorpus(sc, args.input(), args.output(), args.stats(), args.permissiveOnly(), args.singleRepo())
     sc.stop()
   }
 }

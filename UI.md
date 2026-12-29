@@ -73,6 +73,7 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 | `how.css`, `benchmarks.css` | page-only rules |
 | `home.js` | home page collection line and the `/` shortcut (pages and links tested by `home.test.mjs`) |
 | `main.js` | search page start, collection line from `/api/health` |
+| `collection.js` | the sentence saying what is indexed, for both (tested by `collection.test.mjs`) |
 | `search.js` | history, search, filter controls, states, related terms |
 | `query.js` | the address and the filters in the query text (tested by `query.test.mjs`) |
 | `results.js` | one hit's markup, folding, "Why this rank" |

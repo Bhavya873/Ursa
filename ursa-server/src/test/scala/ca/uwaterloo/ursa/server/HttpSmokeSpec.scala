@@ -46,6 +46,16 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(json(body)("numDocs") == 5.0)
     assert(json(body)("numRepos") == 3.0)
     assert(json(body)("rankWeight") == config.rankWeight)
+    assert(json(body)("subset") == true && json(body)("ownFolder") == false)
+  }
+
+  test("health says when the index is the user's own folder") {
+    val own = new QueryServer(config.copy(ownFolder = true), IndexStore.load(dir))
+    val port = own.start()
+    try {
+      val body = scala.io.Source.fromURL("http://127.0.0.1:" + port + "/api/health", "UTF-8").mkString
+      assert(json(body)("subset") == false && json(body)("ownFolder") == true)
+    } finally own.stop()
   }
 
   test("search returns scored hits with snippets") {

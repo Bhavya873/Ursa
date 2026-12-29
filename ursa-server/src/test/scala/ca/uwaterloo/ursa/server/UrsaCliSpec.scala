@@ -164,7 +164,7 @@ class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll {
 
   test("--help lists the commands") {
     val all = ursa(Seq("--help"))
-    assert(all.code == 0 && all.out.contains("usages") && all.out.contains("URSA_URL"), all.out)
+    assert(all.code == 0 && all.out.contains("usages") && all.out.contains("ursa open <folder>") && all.out.contains("URSA_URL"), all.out)
     val one = ursa(Seq("usages", "--help"))
     assert(one.code == 0 && one.out.contains("--json"), one.out)
   }
