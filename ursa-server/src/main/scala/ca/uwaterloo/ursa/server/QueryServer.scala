@@ -176,11 +176,13 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       case _ => throw new BadRequest("tests must be only")
     }
     val result = usageFinder.find(cls, math.min(math.max(k, 1), config.maxK), testsOnly)
+    val suggestions = if (result.totalFiles == 0) usageFinder.closeTo(cls) else Seq.empty
     Map(
       "class" -> result.cls,
       "name" -> result.name,
       "matches" -> result.matches.map(m => Map("name" -> m.name, "files" -> m.files, "repos" -> m.repos)),
       "totalFiles" -> result.totalFiles,
+      "suggestions" -> suggestions.map(m => Map("name" -> m.name, "files" -> m.files, "repos" -> m.repos)),
       "repos" -> result.repos.map { case (repo, files) => Map("repo" -> repo, "files" -> files) },
       "files" -> result.files.map(f => Map(
         "repo" -> f.repo, "path" -> f.path, "lang" -> f.lang, "license" -> f.license,

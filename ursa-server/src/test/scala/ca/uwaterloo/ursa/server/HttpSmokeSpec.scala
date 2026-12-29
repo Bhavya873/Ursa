@@ -166,6 +166,14 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
       assert(lines.forall(l => l("text").isInstanceOf[String]))
       val (unknownCode, unknown) = request("GET", "/api/usages?class=NoSuchThing")
       assert(unknownCode == 200 && json(unknown)("files") == Seq.empty && json(unknown)("totalFiles") == 0.0)
+      assert(list(json(unknown), "suggestions").isEmpty)
+      val typo = json(request("GET", "/api/usages?class=Tokn")._2)
+      assert(typo("totalFiles") == 0.0)
+      assert(list(typo, "suggestions") == Seq(Map("name" -> "Token", "files" -> 1.0, "repos" -> 1.0)))
+      list(typo, "suggestions").foreach(s => {
+        val again = json(request("GET", "/api/usages?class=" + s("name"))._2)
+        assert(again("totalFiles") == s("files") && list(again, "suggestions").isEmpty)
+      })
     } finally {
       base = previous
       other.stop()

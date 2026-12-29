@@ -61,10 +61,36 @@ class UsageFinder(store: IndexStore) {
 
   private lazy val knownBySimpleName: Map[String, Set[String]] = knownNames.groupBy(UsageFinder.simpleName)
 
+  //exact import lines per full name, to order close names that are equally close
+  private lazy val importCounts: Map[String, Int] =
+    exactRows.flatMap(r => UsageFinder.classPrefix(r._2.name)).groupBy(identity).map { case (n, list) => (n, list.size) }
+
   def available: Boolean = store.imports.isDefined
 
   //one credited file, localNames are what the file calls the class or its imported members
   private case class Credit(docId: Long, importLine: Int, wildcard: Boolean, localNames: Set[String])
+
+  //names spelled like the query that some file imports, for a query that found no files
+  //a simple query gets simple names and a full one gets full names, closest first then most imported
+  def closeTo(query: String): Seq[NameCount] = {
+    val full = query.contains(".")
+    val simple = UsageFinder.simpleName(query)
+    val near = CloseNames.within(simple, knownBySimpleName.keys).toMap
+    val ranked: Seq[String] = if (full) {
+      near.toSeq.flatMap { case (name, distance) => knownBySimpleName(name).map(n => (n, distance)) }
+        .sortBy { case (n, distance) => (distance, CloseNames.distance(query, n), -importCounts.getOrElse(n, 0), n) }
+        .map(_._1)
+    } else {
+      near.toSeq.sortBy { case (name, distance) =>
+        (distance, -knownBySimpleName(name).toSeq.map(importCounts.getOrElse(_, 0)).sum, name)
+      }.map(_._1)
+    }
+    //find may read file texts for wildcard imports, so only a few names are checked
+    ranked.iterator.filter(_ != query).take(UsageFinder.maxCloseTries).map(name => (name, find(name, 0)))
+      .filter(_._2.totalFiles > 0)
+      .map { case (name, found) => NameCount(name, found.totalFiles, found.repos.size) }
+      .take(UsageFinder.maxCloseNames).toList
+  }
 
   //testsOnly lists only the test files, the totals still cover every file
   def find(query: String, k: Int, testsOnly: Boolean = false): Usages = {
@@ -236,6 +262,8 @@ object UsageFinder {
   val maxExampleLines = 12
   val linesBeforeUse = 2
   val maxNameLength = 200
+  val maxCloseNames = 3
+  val maxCloseTries = 10
 
   private val namePattern = "[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*"
 

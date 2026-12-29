@@ -72,6 +72,24 @@ class UsageFinderSpec extends AnyFunSuite {
     assert(usages.totalFiles == 4)
   }
 
+  test("a misspelled class gets the close names that some file imports") {
+    assert(finder.closeTo("Tokn") == Seq(NameCount("Token", 4, 2)))
+    assert(finder.closeTo("token") == Seq(NameCount("Token", 4, 2)))
+    //closest full name first, and s.Token is left out because no file imports it
+    assert(finder.closeTo("a.x.Tokn").map(_.name) == Seq("a.x.Token", "b.y.Token", "c.z.Token"))
+    //the class is right and the package wrong, c.z is one character from z.z
+    assert(finder.closeTo("z.z.Token").map(_.name).head == "c.z.Token")
+    finder.closeTo("a.x.Tokn").foreach(s => assert(finder.find(s.name, 0).totalFiles == s.files, s.name))
+  }
+
+  test("no close name is offered for a short or far off query, one no file imports, or itself") {
+    //p.Direct is declared but never imported
+    Seq("Dirct", "Tk", "Zzzznothing", "Token", "a.x.Token").foreach(q => {
+      assert(!finder.closeTo(q).map(_.name).contains(q), q)
+    })
+    Seq("Dirct", "Tk", "Zzzznothing").foreach(q => assert(finder.closeTo(q).isEmpty, q))
+  }
+
   test("use lines follow the local name and skip comments, imports and longer words") {
     val byPath = finder.find("a.x.Token", 50).files.map(f => (f.path, f)).toMap
     assert(byPath("Direct.java").lines == Seq(UsageLine(5, "  Token t; Tokens other;", Seq((2, 7)))))
