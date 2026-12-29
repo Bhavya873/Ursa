@@ -54,6 +54,19 @@ class CorpusBuilderSpec extends AnyFunSuite {
     assert(CorpusBuilder.repoLicense(repo) == "other")
   }
 
+  test("a folder that can be listed but not entered does not stop the job") {
+    val repo = Files.createTempDirectory("ursa-noexec").toFile
+    write(repo, "sub/Hidden.java", "class Hidden {}\n")
+    val sub = new File(repo, "sub")
+    sub.setExecutable(false)
+    try {
+      //root enters everything, so there would be nothing to check
+      assume(!new File(sub, "Hidden.java").canRead)
+      val reasons = CorpusBuilder.readRepo("r", repo.getPath).map(c => (c.path, c.reason))
+      assert(reasons == Seq("sub/Hidden.java" -> "unreadable"))
+    } finally sub.setExecutable(true)
+  }
+
   test("licence detection") {
     assert(CorpusBuilder.detectLicense("Apache License\nVersion 2.0, January 2004") == "Apache-2.0")
     assert(CorpusBuilder.detectLicense("MIT License\n\nPermission is hereby granted, free of charge, to any person") == "MIT")

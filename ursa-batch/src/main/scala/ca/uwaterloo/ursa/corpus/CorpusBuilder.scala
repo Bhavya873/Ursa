@@ -130,7 +130,7 @@ object CorpusBuilder {
       "none"
     } else {
       //a licence that cannot be read is an unrecognised one, so --permissive-only leaves the repo out
-      val detected = licenseFiles.map(f => readBytes(f.toPath).map(b => detectLicense(new String(b, StandardCharsets.UTF_8))).getOrElse("other")).toSeq
+      val detected = licenseFiles.map(f => ifReadable(f.toPath)(Files.readAllBytes(f.toPath)).map(b => detectLicense(new String(b, StandardCharsets.UTF_8))).getOrElse("other")).toSeq
       detected.find(MergeCorpus.permissiveLicenses.contains).getOrElse(detected.head)
     }
   }
@@ -182,10 +182,10 @@ object CorpusBuilder {
     }
   }
 
-  //none, with a warning, for a file that cannot be read, so one locked file does not stop the job
-  private def readBytes(file: LocalPath): Option[Array[Byte]] = {
+  //none, with a warning, when the file system refuses, so one locked file does not stop the job
+  private def ifReadable[T](file: LocalPath)(read: => T): Option[T] = {
     try {
-      Some(Files.readAllBytes(file))
+      Some(read)
     } catch {
       case e: IOException =>
         log.warn("Cannot read " + file + ": " + e)
@@ -197,22 +197,27 @@ object CorpusBuilder {
   def readRepo(repo: String, repoDir: String): Seq[Candidate] = {
     listFiles(new File(repoDir), "").map { rel =>
       val file = Paths.get(repoDir, rel)
-      val sizeBytes = Files.size(file)
-      def dropped(reason: String): Candidate = Candidate(repo, rel, "", getLang(rel), sizeBytes, "", reason)
-      val skippedUnread = skipWithoutReading(rel, sizeBytes)
-      if (skippedUnread != "") {
-        dropped(skippedUnread)
-      } else {
-        readBytes(file) match {
-          case None => dropped("unreadable")
-          case Some(bytes) =>
-            val reason = skipForContent(bytes)
-            if (reason == "") {
-              Candidate(repo, rel, sha256(bytes), getLang(rel), sizeBytes, new String(bytes, StandardCharsets.UTF_8), "")
-            } else {
-              dropped(reason)
+      //a folder that can be listed but not entered refuses even the size
+      val size = ifReadable(file)(Files.size(file))
+      def dropped(reason: String): Candidate = Candidate(repo, rel, "", getLang(rel), size.getOrElse(0L), "", reason)
+      size match {
+        case None => dropped("unreadable")
+        case Some(sizeBytes) =>
+          val skippedUnread = skipWithoutReading(rel, sizeBytes)
+          if (skippedUnread != "") {
+            dropped(skippedUnread)
+          } else {
+            ifReadable(file)(Files.readAllBytes(file)) match {
+              case None => dropped("unreadable")
+              case Some(bytes) =>
+                val reason = skipForContent(bytes)
+                if (reason == "") {
+                  Candidate(repo, rel, sha256(bytes), getLang(rel), sizeBytes, new String(bytes, StandardCharsets.UTF_8), "")
+                } else {
+                  dropped(reason)
+                }
             }
-        }
+          }
       }
     }
   }
