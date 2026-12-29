@@ -1,5 +1,5 @@
 // How it works page: the top-bar search, the index-format explorer, and the add-a-file demo.
-import { clear, el, plural } from "./dom.js";
+import { clear, el, focusSearchOnSlash, plural } from "./dom.js";
 import { describeError, explainApi, wasCancelled } from "./api.js";
 import { initDemo } from "./demo.js";
 
@@ -13,17 +13,7 @@ document.querySelector("#search-form").addEventListener("submit", (event) => {
   location.href = q ? "/search.html?q=" + encodeURIComponent(q) : "/search.html";
 });
 
-// "/" focuses the search field unless focus is already in a text field.
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-  const target = event.target;
-  const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-  if (typing) return;
-  event.preventDefault();
-  const input = document.querySelector("#q");
-  input.focus();
-  input.select();
-});
+focusSearchOnSlash();
 
 // ---- explorer ----
 

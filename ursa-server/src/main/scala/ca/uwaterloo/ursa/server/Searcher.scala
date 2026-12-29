@@ -33,8 +33,6 @@ class Searcher(store: IndexStore, rankWeight: Double, val overlay: DemoOverlay) 
 
   def this(store: IndexStore, rankWeight: Double) = this(store, rankWeight, new DemoOverlay(Searcher.nextFreeDocId(store)))
 
-  def this(store: IndexStore) = this(store, 1.0)
-
 
   def search(queryText: String, k: Int = 10, mode: String = "and", langParam: Option[String] = None): SearchResult = {
     val parsed0 = Searcher.parseQuery(queryText)
@@ -67,10 +65,10 @@ class Searcher(store: IndexStore, rankWeight: Double, val overlay: DemoOverlay) 
 
   private class Entry(var bm25: Double, val terms: ArrayBuffer[String])
 
-  //sums bm25 over the terms, and keeps documents holding every term for and queries
   private def infoOf(docId: Long, snap: OverlaySnapshot): DocInfo =
     store.docs.getOrElse(docId, snap.doc(docId).get.info)
 
+  //sums bm25 over the terms, and keeps documents holding every term for and queries
   private def scoreDocs(terms: Seq[String], conjunctive: Boolean, snap: OverlaySnapshot): Map[Long, Entry] = {
     val n = store.stats.numDocs
     val avg = store.stats.avgDocLen

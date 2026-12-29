@@ -127,7 +127,7 @@ class SearcherSpec extends AnyFunSuite {
 
   test("index store works without optional files") {
     val bare = IndexStore.load(FixtureIndex.create(FixtureIndex.tempDir(), withOptional = false))
-    val result = new Searcher(bare).search("token", 10, "or")
+    val result = new Searcher(bare, 1.0).search("token", 10, "or")
     assert(result.hits.nonEmpty)
     assert(result.hits.forall(h => h.repoRank == 0.0 && h.license.isEmpty))
   }

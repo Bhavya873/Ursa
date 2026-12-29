@@ -34,7 +34,7 @@ class ContentStoreSpec extends AnyFunSuite {
     val dir = FixtureIndex.create(FixtureIndex.tempDir(), compressContent = false)
     val extra = Seq((12345678901234567L, ""), (987654321098765432L, "café 日本語 😀 \"quoted\" \\ back\ttab\r\nnext"))
     val jsonl = new File(dir, "content.jsonl")
-    val lines = extra.map { case (docId, text) => "{\"docId\":" + docId + ",\"content\":" + Json.quote(text) + "}\n" }
+    val lines = extra.map { case (docId, text) => "{\"docId\":" + docId + ",\"content\":" + Json.write(text) + "}\n" }
     Files.write(jsonl.toPath, (new String(Files.readAllBytes(jsonl.toPath), StandardCharsets.UTF_8) + lines.mkString).getBytes(StandardCharsets.UTF_8))
     val before = Files.readAllBytes(jsonl.toPath).toSeq
 

@@ -60,8 +60,6 @@ class IndexStore(val dir: File,
     }
   }
 
-  def compressedBytes(term: String): Int = postings.get(term).map(_.length).getOrElse(0)
-
   def doc(docId: Long): Option[DocInfo] = docs.get(docId)
 
   //built on the first file page, (repo, path) is stable across index rebuilds while docIds need not be

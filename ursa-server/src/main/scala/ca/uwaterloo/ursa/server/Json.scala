@@ -26,12 +26,6 @@ object Json {
     out.toString
   }
 
-  def quote(text: String): String = {
-    val out = new StringBuilder()
-    writeString(text, out)
-    out.toString
-  }
-
   private def writeValue(value: Any, out: StringBuilder): Unit = {
     value match {
       case null => out.append("null")
