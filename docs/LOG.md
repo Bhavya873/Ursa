@@ -259,3 +259,9 @@ The second review found that a repo's own files were still ordered by token coun
 - Ran `scripts/ursa` from another directory against local servers: search on the 40-repo index, usages on the local index with import data, and both commands with the server stopped. File sizes and modification times under both indexes were the same before and after.
 - The 40-repo index has no import data, so `ursa usages` there prints the server's "no import data" message.
 - Not done: no run against a remote or HTTPS server.
+
+## 2026-12-29: terminal command, review fixes
+- A class that no file imports now lists the server's close names, as the web page does.
+- Removed the `ursa usages` sample from the README: no file in `results/` held its counts.
+- Tests passed: `scripts/mvn.sh -B -q -pl ursa-server -am test`.
+- Ran `scripts/ursa` again: search on the 40-repo index, the "no import data" message for usages, and the message with the server stopped.

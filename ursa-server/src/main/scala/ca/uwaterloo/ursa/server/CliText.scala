@@ -33,7 +33,7 @@ object CliText {
         val summary = full + ": imported by " + counted(total, "file", "files") + " in " +
           counted(list(answer, "repos").size, "repository", "repositories") + "." + shownText(files.size, total)
         summary +: files.flatMap(usageFile)
-      case Some(full) => Seq(full + " is in the index, but no indexed file imports it.")
+      case Some(full) => unusedClass(answer, full)
       case None => unknownClass(answer, cls)
     }
     (found ++ otherNames(others)).map(clean)
@@ -71,6 +71,12 @@ object CliText {
     val close = list(answer, "suggestions").map(nameNote)
     if (close.isEmpty) Seq(missing + " Check the capital letters, or type the full name with its package.")
     else Seq(missing, "Did you mean:") ++ close
+  }
+
+  private def unusedClass(answer: Obj, full: String): Seq[String] = {
+    val close = list(answer, "suggestions").map(nameNote)
+    val unused = full + " is in the index, but no indexed file imports it."
+    if (close.isEmpty) Seq(unused) else Seq(unused, "Close names:") ++ close
   }
 
   private def otherNames(others: Seq[Obj]): Seq[String] =

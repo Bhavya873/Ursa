@@ -102,7 +102,9 @@ class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(found.out.contains("tools/Parser.java:2"), found.out)
     //the same words out of order match no file as a phrase
     assert(ursa(Seq("search", "\"Token new\"")).out.startsWith("No files match."))
-    assert(ursa(Seq("search", "a > b && helper")).code == 0)
+    val special = "a > b && helper #1 + 100%"
+    val answer = Json.parse(ursa(Seq("search", special, "--json")).out).asInstanceOf[Map[String, Any]]
+    assert(answer("query") == special)
   }
 
   test("a filter that hides every file is named") {
@@ -203,6 +205,9 @@ class UrsaCliSpec extends AnyFunSuite with BeforeAndAfterAll {
     val answer = Map[String, Any]("name" -> "a.B", "totalFiles" -> 0.0, "matches" -> Seq.empty,
       "suggestions" -> Seq.empty)
     assert(CliText.usages(answer, "B") == Seq("a.B is in the index, but no indexed file imports it."))
+    val close = Seq(Map("name" -> "a.Bs", "files" -> 2.0))
+    assert(CliText.usages(answer + ("suggestions" -> close), "B") == Seq(
+      "a.B is in the index, but no indexed file imports it.", "Close names:", "  a.Bs (2 files)"))
     assert(CliText.usages(answer + ("name" -> null), "B") == Seq(
       "No indexed file imports or declares B. Check the capital letters, or type the full name with its package."))
   }
