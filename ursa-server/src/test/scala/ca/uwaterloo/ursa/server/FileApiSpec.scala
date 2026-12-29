@@ -41,6 +41,28 @@ class FileApiSpec extends AnyFunSuite with BeforeAndAfterAll {
     val Seq(start, end) = matches.head(1).asInstanceOf[Seq[Seq[Double]]].head
     assert(lines(2).substring(start.toInt, end.toInt) == "Response")
     assert(file("license") == "Apache-2.0")
+    assert(file.contains("commit") && file("commit") == null)
+  }
+
+  private def commitAndLicense(commits: Map[String, String]): (Any, Any) = {
+    val dir = FixtureIndex.create(FixtureIndex.tempDir(), commits = commits)
+    val other = new QueryServer(config, IndexStore.load(dir))
+    val previous = base
+    base = "http://127.0.0.1:" + other.start()
+    try {
+      val file = json(get("apache/commons", "src/Http.java")._2)
+      (file("commit"), file("license"))
+    } finally {
+      base = previous
+      other.stop()
+    }
+  }
+
+  test("a recorded commit is returned, an empty or malformed one is null") {
+    assert(commitAndLicense(FixtureIndex.commits) == (("a" * 40, "Apache-2.0")))
+    for (bad <- Seq("", "abc123", "A" * 40, "g" * 40, "a" * 41, "main")) {
+      assert(commitAndLicense(Map("apache/commons" -> bad)) == ((null, "Apache-2.0")), bad)
+    }
   }
 
   test("no query gives no matches") {

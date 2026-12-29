@@ -238,3 +238,9 @@ The second review found that a repo's own files were still ordered by token coun
 - Weak: on wide screens the right half of the home page is empty; "it" in the heading has no referent until the next sentence.
 - Weak (usage page, not changed): the second `CacheBuilder` result has no usage line; a long class name breaks mid-word at 375 px.
 - Not done: screen reader pass.
+
+## 2026-12-28: GitHub links at the indexed commit
+- Tests passed: `scripts/mvn.sh -B -q -pl ursa-batch,ursa-server -am test` (44, 55 and 94 tests in the three modules), `node --test ursa-server/src/test/js/*.mjs` (43) and `bash -n scripts/run-pipeline.sh`.
+- No test covers the awk line of `make_ranks`. Run by hand on two made-up repos, it wrote `repos.tsv` in rank order with three columns, and an empty third column for the repo with no commit.
+- Not checked: a full pipeline run, and opening a link in a browser.
+- The current 40-repo index has two columns in `repos.tsv`, so its links stay on `HEAD` until it is rebuilt.

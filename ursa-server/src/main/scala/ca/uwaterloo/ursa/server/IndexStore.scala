@@ -41,7 +41,9 @@ class IndexStore(val dir: File,
                  contentOffsets: Map[Long, (Long, Int)],
                  compressed: Boolean,
                  //package and import lines by docId, none when the index has no imports.tsv
-                 val imports: Option[Map[Long, Seq[ImportDecl]]] = None) {
+                 val imports: Option[Map[Long, Seq[ImportDecl]]] = None,
+                 //commit indexed per repo, empty for an index built before repos.tsv recorded it
+                 commits: Map[String, String] = Map.empty) {
 
   def numTerms: Int = postings.size
 
@@ -70,6 +72,8 @@ class IndexStore(val dir: File,
   def rankOf(repo: String): Double = repoRank.getOrElse(repo, 0.0)
 
   def licenseOf(repo: String): Option[String] = licenses.get(repo)
+
+  def commitOf(repo: String): Option[String] = commits.get(repo)
 
   def relatedTo(term: String): Seq[RelatedTerm] = related.getOrElse(term, Seq.empty)
 
@@ -135,6 +139,7 @@ object IndexStore {
     val docs = readDocs(new File(dir, "docs.tsv"))
     val repoRank = readPairs(new File(dir, "repo_rank.tsv")).map { case (k, v) => (k, parseDouble(v)) }
     val licenses = readPairs(new File(dir, "repos.tsv"))
+    val commits = readCommits(new File(dir, "repos.tsv"))
     val related = readRelated(new File(dir, "related-terms.jsonl"))
     //content.bin wins when it exists, otherwise fall back to content.jsonl
     val compressed = new File(dir, ContentCodec.binName).isFile
@@ -142,7 +147,7 @@ object IndexStore {
     log.info("loaded index " + dir + ": " + postings.size + " terms, " + docs.size + " docs, " +
       repoRank.size + " ranked repos, " + related.size + " related-term entries")
     val imports = readImports(new File(dir, ImportCodec.fileName))
-    new IndexStore(dir, stats, postings, docs, repoRank, related, licenses, offsets, compressed, imports)
+    new IndexStore(dir, stats, postings, docs, repoRank, related, licenses, offsets, compressed, imports, commits)
   }
 
   private def parseDouble(text: String): Double = {
@@ -203,6 +208,13 @@ object IndexStore {
       val source = Source.fromFile(file, "UTF-8")
       try source.getLines().filter(_.nonEmpty).toVector finally source.close()
     }
+  }
+
+  //third column of repos.tsv, only a full commit id is kept since it goes into a link
+  private def readCommits(file: File): Map[String, String] = {
+    readLines(file).map(_.split("\t", -1)).collect {
+      case cols if cols.length >= 3 && cols(2).matches("[0-9a-f]{40}") => (cols(0), cols(2))
+    }.toMap
   }
 
   private def readDocs(file: File): Map[Long, DocInfo] = {

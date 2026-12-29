@@ -79,3 +79,7 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - `/` asks for a class name and submits to `/usage.html`. Keyword search moved unchanged to `/search.html`.
 - Links shared as `/?q=...` get a 302 to `/search.html` with the raw query, so filters and mode survive.
 - The five examples are fixed in `index.html`, so the page works without JavaScript. Each had at least one expected answer in `results/usage-score-after.json` (checked by `home.test.mjs`).
+
+## GitHub links use the indexed commit (2026-12-28)
+- The commit is a third column of `repos.tsv`, so no new index file and older readers of the first two columns still work.
+- The server keeps only a 40 character lower case hex id. Without one, `commit` is `null` and the page links `HEAD`, so older indexes keep working.

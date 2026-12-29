@@ -48,7 +48,7 @@ export function githubUrl(hit) {
   const repoLooksRight = /^[\w.-]+\/[\w.-]+$/.test(hit.repo);
   if (hit.demo || !repoLooksRight) return null;
   const path = hit.path.split("/").map(encodeURIComponent).join("/");
-  return "https://github.com/" + hit.repo + "/blob/HEAD/" + path;
+  return "https://github.com/" + hit.repo + "/blob/" + (hit.commit || "HEAD") + "/" + path;
 }
 
 // "/" focuses the search field unless focus is already in a text field.

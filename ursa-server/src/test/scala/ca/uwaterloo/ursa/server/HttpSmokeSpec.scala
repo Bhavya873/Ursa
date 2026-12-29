@@ -56,6 +56,8 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(hits.head("path") == "src/Http.java")
     assert(hits.head("score").asInstanceOf[Map[String, Any]].contains("bm25"))
     assert(hits.head("license") == "Apache-2.0")
+    //this index has two columns in repos.tsv, so there is no commit
+    assert(hits.head.contains("commit") && hits.head("commit") == null)
   }
 
   test("search without q is a 400 json error") {
@@ -104,6 +106,7 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
       assert(json(body)("repos") == Seq(Map("repo" -> "mit/tools", "files" -> 1.0)))
       val file = json(body)("files").asInstanceOf[Seq[Map[String, Any]]].head
       assert(file("path") == "tools/Parser.java" && file("license") == "MIT" && file("totalLines") == 2.0)
+      assert(file.contains("commit") && file("commit") == null)
       assert(file("lines").asInstanceOf[Seq[Map[String, Any]]].map(_("line")) == Seq(2.0, 3.0))
       val example = file("example").asInstanceOf[Map[String, Any]]
       assert(example("complete") == true)
@@ -112,6 +115,26 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
       assert(lines.forall(l => l("text").isInstanceOf[String]))
       val (unknownCode, unknown) = request("GET", "/api/usages?class=NoSuchThing")
       assert(unknownCode == 200 && json(unknown)("files") == Seq.empty && json(unknown)("totalFiles") == 0.0)
+    } finally {
+      base = previous
+      other.stop()
+    }
+  }
+
+  test("search and usages return the recorded commit") {
+    val parser = FixtureIndex.docs.find(_.path == "tools/Parser.java").get
+    val dir = FixtureIndex.create(FixtureIndex.tempDir(), commits = FixtureIndex.commits,
+      imports = Some(Seq((parser, ImportDecl(ImportCodec.exact, "x.Token", "Token", 1, 1)))))
+    val other = new QueryServer(config, IndexStore.load(dir))
+    val previous = base
+    base = "http://127.0.0.1:" + other.start()
+    try {
+      def first(path: String, key: String): Map[String, Any] =
+        json(request("GET", path)._2)(key).asInstanceOf[Seq[Map[String, Any]]].head
+      val hit = first("/api/search?q=response", "hits")
+      assert(hit("commit") == "a" * 40 && hit("license") == "Apache-2.0")
+      val file = first("/api/usages?class=Token", "files")
+      assert(file("commit") == "c" * 40 && file("license") == "MIT")
     } finally {
       base = previous
       other.stop()
