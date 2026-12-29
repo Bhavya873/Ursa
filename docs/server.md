@@ -7,7 +7,7 @@ Scala `com.sun.net.httpserver` server plus a static UI (`ursa-server/src/main/re
 bash scripts/mvn.sh -B -q -pl ursa-server -am package
 URSA_INDEX_DIR=/path/to/index scripts/start-server.sh
 ```
-If a setting has a bad value, the index cannot be loaded or the port is taken, the server prints one line starting `ursa:` and exits with code 1.
+If a setting has a bad value, the index is missing or the port is taken, the server prints one line starting `ursa:` and exits with code 1.
 
 A request must arrive whole within 10 seconds, or its connection is closed (`-Dsun.net.httpserver.maxReqTime=<seconds>` in `JAVA_OPTS` changes this; `JAVA_OPTS` replaces the default, so keep `-Xmx` in it).
 

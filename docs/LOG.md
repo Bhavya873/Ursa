@@ -276,3 +276,11 @@ The second review found that a repo's own files were still ordered by token coun
 - Tests passed: `scripts/mvn.sh -B -q -pl ursa-server -am package`.
 - Ran `scripts/ursa mcp` with piped `initialize`, `tools/list` and `tools/call` messages against local servers, once from another directory: `search` on the 40-repo index, the "no import data" error for `usages` there, `usages` on the local index with import data, and the error with no server. File sizes and modification times under both indexes were the same before and after.
 - Not done: no real assistant or MCP client was connected, so the tools were not tried by a model. The stateless `2026-07-28` messages are covered by tests only.
+
+## 2026-12-29: production review
+- Tests passed: `scripts/mvn.sh -B clean package`, `node --test ursa-server/src/test/js/*.mjs`, `scripts/test-open-folder.sh`, `scripts/test-clone-symlink.sh`.
+- `scripts/score-usage.sh` on the local index with import data gave the same file before and after, for `--method usages` (also identical to `results/usage-score-after.json`) and `--method search`. The index was only read.
+- Each new test was run against the old code first and failed there.
+- `results/explain-latency.json` compares `/api/explain` on the old and new server jar.
+- README from a fresh local clone: build, both script checks, page tests, `ursa open ursa-common/src/main/scala`, the home page, a search and a usages query. The Maven cache was not empty.
+- Not done: no page was looked at in a browser, no Docker build, no cluster run, no run on Linux.

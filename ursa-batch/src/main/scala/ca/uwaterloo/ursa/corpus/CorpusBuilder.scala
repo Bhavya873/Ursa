@@ -198,16 +198,20 @@ object CorpusBuilder {
     listFiles(new File(repoDir), "").map { rel =>
       val file = Paths.get(repoDir, rel)
       val sizeBytes = Files.size(file)
+      def dropped(reason: String): Candidate = Candidate(repo, rel, "", getLang(rel), sizeBytes, "", reason)
       val skippedUnread = skipWithoutReading(rel, sizeBytes)
       if (skippedUnread != "") {
-        Candidate(repo, rel, "", getLang(rel), sizeBytes, "", skippedUnread)
+        dropped(skippedUnread)
       } else {
-        val bytes = readBytes(file)
-        val reason = bytes.map(skipForContent).getOrElse("unreadable")
-        if (reason == "") {
-          Candidate(repo, rel, sha256(bytes.get), getLang(rel), sizeBytes, new String(bytes.get, StandardCharsets.UTF_8), "")
-        } else {
-          Candidate(repo, rel, "", getLang(rel), sizeBytes, "", reason)
+        readBytes(file) match {
+          case None => dropped("unreadable")
+          case Some(bytes) =>
+            val reason = skipForContent(bytes)
+            if (reason == "") {
+              Candidate(repo, rel, sha256(bytes), getLang(rel), sizeBytes, new String(bytes, StandardCharsets.UTF_8), "")
+            } else {
+              dropped(reason)
+            }
         }
       }
     }

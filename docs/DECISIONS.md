@@ -130,3 +130,10 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Text, not JSON:** tool answers are the `CliText` lines, which are short and already drop control characters.
 - **Size limit:** 20,000 characters of tool text, errors included (`UrsaMcp.maxTextChars`). The number is a design choice, not a measurement.
 - **Not included:** other tools, result count or language options, an HTTP transport, and starting the Ursa server.
+
+## 2026-12-29: limits and failures found by the production review
+- **Request time:** `Main` sets the JDK server's `sun.net.httpserver.maxReqTime` to 10 seconds unless `-D` sets it. The number is a design choice. It is set in `Main`, not in the launch script, so every way of starting the server has it.
+- **JSON depth:** the reader refuses more than 100 levels. Requests, index files and result files are far shallower.
+- **Unreadable files:** the corpus build skips and counts them instead of failing, since one locked file should not stop `ursa open`.
+- **Settings:** a value that cannot work (for example a rate limit of 0) stops the server at startup.
+- **Result files:** they no longer record local paths, because `/api/results` publishes them. The path fields were removed from the two existing files; no measurement was rerun.

@@ -33,7 +33,6 @@ class Searcher(store: IndexStore, rankWeight: Double, val overlay: DemoOverlay) 
 
   def this(store: IndexStore, rankWeight: Double) = this(store, rankWeight, new DemoOverlay(Searcher.nextFreeDocId(store)))
 
-
   def search(queryText: String, k: Int = 10, mode: String = "and", langParam: Option[String] = None): SearchResult = {
     val parsed0 = Searcher.parseQuery(queryText)
     val parsed = if (parsed0.lang.isEmpty && langParam.exists(_.nonEmpty)) {
