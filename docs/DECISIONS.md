@@ -83,3 +83,13 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 ## GitHub links use the indexed commit (2026-12-28)
 - The commit is a third column of `repos.tsv`, so no new index file and older readers of the first two columns still work.
 - The server keeps only a 40 character lower case hex id. Without one, `commit` is `null` and the page links `HEAD`, so older indexes keep working.
+
+## 2026-12-29: close names when nothing is found
+- **Spelling rule:** edit distance ignoring capitals, a swap of two neighbouring characters counting as one. Names of 3 to 5 characters may be 1 away, longer ones 2. Shorter names and names without a letter get nothing.
+- **Only after a miss:** code search looks only when `total` is 0, and only at typed words that no document holds. `Searcher.search`, which `QueryBench` times, is unchanged.
+- **Only offers that work:** every query or class name offered has been run and returns files. Code search tries at most 10 close terms, class usage at most 10 names (a check can read file texts for wildcard imports). Both offer at most 3.
+- **Order:** code search by distance, then documents holding the term, then name. Class usage by distance, then (full names only) distance of the whole name, then exact imports, then name.
+- **Filters:** each filter is tried for removal on its own, and all together only if none helps alone. A close word that finds nothing under the filters is offered without them, and the page says which were left out. The `lang=` parameter counts as a `lang:` filter.
+- **Why no index change:** the terms and class names are already in memory, so a scan is enough. A spelling index would mean rebuilding.
+- **Limits:** a word with punctuation (`x.Spliter`) and `repo:` or `path:` values are not corrected. A typo inside a long identifier is found only when the whole identifier is close to an indexed one. With several missing words only one query is offered, and with more than 5 none.
+- **Limit:** code search suggestions are index terms, so they are shown in lower case.

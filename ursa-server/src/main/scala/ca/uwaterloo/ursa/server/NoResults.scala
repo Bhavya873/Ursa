@@ -66,7 +66,8 @@ class NoResults(store: IndexStore, searcher: Searcher) {
         queries.iterator.map(_.mkString(" ")).map(q => Suggestion(q, total(q))).filter(_.total > 0)
           .take(maxSuggestions).toList
       val filtered = working(candidates)
-      if (filtered.nonEmpty) filtered else working(candidates.map(_.filter(filterKey(_).isEmpty)))
+      if (filtered.nonEmpty || !words.exists(filterKey(_).isDefined)) filtered
+      else working(candidates.map(_.filter(filterKey(_).isEmpty)))
     }
   }
 

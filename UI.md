@@ -51,6 +51,8 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 
 ## States
 
+Nothing found (code search and class usage): the sentence saying so, then "Close names:" with links, then on code search "Remove lang:scala" links, each with the file count the server got by running it. The first link is larger and is the one to take. "Try any word" and "Search the code for X" come after. With nothing to offer, only the sentence and the existing link or button show.
+
 | State | What shows |
 |---|---|
 | Loading | results dimmed, count line says searching |

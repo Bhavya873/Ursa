@@ -272,10 +272,12 @@ button { font: inherit; color: inherit; }
 @media (max-width: 40rem) {
   /* a long name takes the whole row and its count goes under it */
   .offers li { display: block; }
-  .offers li span { display: block; }
+  .offers li > span { display: block; }
 }
 
 .results { border-top: 1px solid var(--border); }
+/* with nothing listed the rule would divide nothing */
+.results:empty { border-top: 0; }
 .results.loading { opacity: 0.5; }
 
 .hit { padding: var(--s4) 0; border-bottom: 1px solid var(--border); }
