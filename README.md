@@ -105,6 +105,20 @@ ursa usages Splitter --json   # the server's answer unchanged, fields in docs/se
 
 `URSA_URL` sets the server address (default `http://localhost:8080`). The shell removes quotes, so write a phrase as `ursa search '"new Token"'`. `usages` needs an index with import data. The exit code is 0 for an answer, also when nothing is found. Failures print one line on stderr and exit with another code.
 
+## Search your own folder
+```
+scripts/mvn.sh -B clean package      # once, and again after updating Ursa
+scripts/ursa open ~/code/my-project  # index the folder, then serve it until Ctrl-C
+```
+`ursa open` indexes the `.java` and `.scala` files of one folder in Spark local mode, with no cluster, and serves them at `http://127.0.0.1:8080` (`PORT` changes the port). It prints the address and does not open a browser. In a second terminal, `scripts/ursa search` and `scripts/ursa usages` query it (with another `PORT`, set `URSA_URL` to match).
+
+- Your code stays on this machine: the server and Spark listen on loopback only. The first run may download build dependencies, but no code is sent out.
+- Skipped: other file types, `vendor`, `node_modules`, `target`, `build`, `.git`, symlinks, files over 1 MB, binary, generated and minified files, and exact duplicates of another file.
+- The index is kept in a temporary directory and deleted on exit, so every run indexes again. Changes made while it runs are not picked up.
+- Results have no GitHub links, and there are no related terms or ranking by imports.
+
+`scripts/test-open-folder.sh` checks the command from start to search.
+
 ## Demo index
 
 The demo serves the index built from the 40-repo corpus. To package one:

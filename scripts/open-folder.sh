@@ -54,9 +54,8 @@ run_job() {
   local class="ca.uwaterloo.ursa.$1" log="$work/job.log"
   shift
   if ! run_child bash "$root/scripts/run-local.sh" "$class" "$@" > "$log" 2>&1; then
-    grep -m 3 -E "Exception|ERROR" "$log" >&2 || true
-    echo "..." >&2
-    tail -n 15 "$log" >&2
+    # the error lines name the cause; a log without any is shown by its end
+    grep -m 3 -E "Exception|ERROR" "$log" >&2 || tail -n 15 "$log" >&2
     die "indexing failed in $class"
   fi
 }

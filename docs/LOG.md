@@ -265,3 +265,9 @@ The second review found that a repo's own files were still ordered by token coun
 - Removed the `ursa usages` sample from the README: no file in `results/` held its counts.
 - Tests passed: `scripts/mvn.sh -B -q -pl ursa-server -am test`.
 - Ran `scripts/ursa` again: search on the 40-repo index, the "no import data" message for usages, and the message with the server stopped.
+
+## 2026-12-29: ursa open
+- A background job in a shell script ignores Ctrl-C, so the script gives each child its own process group and stops the group on INT, TERM or HUP.
+- `mktemp -d` on macOS can ignore `TMPDIR`, so the template names it.
+- Tests passed: `scripts/mvn.sh -B -q clean package`, `node --test ursa-server/src/test/js/*.mjs`, `scripts/test-open-folder.sh`.
+- Not done: no run on Linux, and no run on a large folder, so there are no timings.

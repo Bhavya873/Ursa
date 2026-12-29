@@ -113,3 +113,11 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Text:** control characters other than tab are dropped, since indexed code could carry terminal escape codes.
 - **Not included:** options for result count, mode, language or tests, and GitHub links.
 - **Cost:** a server must be running, and each call starts a JVM.
+
+## 2026-12-29: `ursa open` for a local folder
+- **Choice:** `scripts/ursa open <folder>` runs `CorpusBuilder --single-repo` and `BuildIndex` in Spark local mode, then the server in the foreground. No new indexing or search code.
+- **Privacy:** the server gets `HOST=127.0.0.1` and Spark `SPARK_LOCAL_IP=127.0.0.1` with a `local[*]` master, whatever the shell had set. The server's own default (`0.0.0.0`) is unchanged for Docker.
+- **No saved index:** the corpus, index and Spark scratch files are in one temporary directory, deleted on exit. The cost is indexing again on every run.
+- **Repo name:** the bare folder name. An `owner/repo` shaped name would make the pages build GitHub links that send a private path when clicked.
+- **Licences:** `--permissive-only` is not passed, since your own code may have no licence file.
+- **Not included:** opening a browser, PageRank, related terms, several folders, watching for changes.
