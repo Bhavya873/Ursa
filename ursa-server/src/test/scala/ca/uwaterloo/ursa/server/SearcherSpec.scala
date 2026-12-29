@@ -131,4 +131,135 @@ class SearcherSpec extends AnyFunSuite {
     assert(result.hits.nonEmpty)
     assert(result.hits.forall(h => h.repoRank == 0.0 && h.license.isEmpty))
   }
+
+  //---- quoted phrases ----
+
+  private val phraseDocs = FixtureIndex.docs ++ Seq(
+    FixtureDoc("r/one", "src/A.java", "java", "class A {\n  Token x = new Token(\"x\");\n  String s = \"lang:java\";\n}\n"),
+    FixtureDoc("r/one", "src/B.java", "java", "class B {\n  x = Token new;\n  new  Other Token;\n  int count-1, recount, count_2;\n}\n"),
+    FixtureDoc("r/two", "src/C.scala", "scala", "val a = new\n    Token(y)\nval b = NEW Token(y)\n// renew Token(y) new Tokens(y)\n")
+  )
+  private val phraseSearcher =
+    new Searcher(IndexStore.load(FixtureIndex.create(FixtureIndex.tempDir(), docs = phraseDocs)), 1.0)
+
+  private def pathsOf(query: String, mode: String = "and"): Set[String] =
+    phraseSearcher.search(query, 100, mode).hits.map(_.path).toSet
+
+  //checks every fixture text directly: literal, case kept, any whitespace for a run, whole identifiers at the ends
+  private def holds(text: String, phrase: String): Boolean = {
+    def isId(c: Char) = Character.isLetterOrDigit(c) || c == '_' || c == '-'
+    //end of the match starting at i, or -1
+    def endAt(i: Int): Int = {
+      var t = i
+      var p = 0
+      while (p < phrase.length) {
+        if (phrase(p).isWhitespace) {
+          if (t >= text.length || !text(t).isWhitespace) return -1
+          while (t < text.length && text(t).isWhitespace) t += 1
+          while (p < phrase.length && phrase(p).isWhitespace) p += 1
+        } else {
+          if (t >= text.length || text(t) != phrase(p)) return -1
+          t += 1
+          p += 1
+        }
+      }
+      t
+    }
+    (0 until text.length).exists(i => {
+      val end = endAt(i)
+      end >= 0 && !(isId(phrase.head) && i > 0 && isId(text(i - 1))) &&
+        !(isId(phrase.last) && end < text.length && isId(text(end)))
+    })
+  }
+
+  test("phrase results equal a direct check of every fixture text") {
+    val phrases = Seq("new Token", "Token new", "new Token(\"x\")", "new Token(y)", "Token(s);", "count", "count-1",
+      "Token x", "lang:java", "= new", "getHttpResponse(Request r) {", "HttpResponse", "token", "return send(r); }")
+    phrases.foreach(phrase => {
+      val expected = phraseDocs.filter(d => holds(d.content, phrase)).map(_.path).toSet
+      Seq("and", "or").foreach(mode => assert(pathsOf("\"" + phrase + "\"", mode) == expected, phrase + " " + mode))
+    })
+  }
+
+  test("phrase words must be adjacent, in order and in the same case") {
+    assert(pathsOf("\"new Token\"") == Set("tools/Parser.java", "tools/Lexer.scala", "src/A.java", "src/C.scala"))
+    assert(pathsOf("\"Token new\"") == Set("src/B.java"))
+    assert(pathsOf("\"New Token\"").isEmpty)
+    //inner quotes and punctuation are literal
+    assert(pathsOf("\"new Token(\"x\")\"") == Set("tools/Lexer.scala", "src/A.java"))
+    assert(pathsOf("\"new Token[\"").isEmpty)
+    //across a line break
+    assert(pathsOf("\"  new   Token(y)  \"") == Set("src/C.scala"))
+  }
+
+  test("phrase ends match whole identifiers only") {
+    assert(pathsOf("\"count\"").isEmpty)
+    assert(pathsOf("\"count-1\"") == Set("src/B.java"))
+    assert(pathsOf("\"HttpResponse\"").isEmpty)
+  }
+
+  test("unclosed and empty quotes behave as before, filter keys inside quotes are text") {
+    assert(Searcher.parseQuery("\"new Token").phrases.isEmpty)
+    assert(Searcher.parseQuery("\"new Token").terms == Seq("new", "token"))
+    assert(Searcher.parseQuery("\"\" token").phrases.isEmpty)
+    assert(Searcher.parseQuery("\"  \" token").phrases.isEmpty)
+    //a quote inside a word does not open a phrase
+    assert(Searcher.parseQuery("x=\"new Token\"").phrases.isEmpty)
+    val p = Searcher.parseQuery("\"lang:scala repo:a/b path:x\" lang:java word")
+    assert(p.phrases == Seq("lang:scala repo:a/b path:x"))
+    assert(p.lang == Some("java") && p.repo.isEmpty && p.path.isEmpty)
+    assert(p.words == Seq("word"))
+    assert(pathsOf("\"lang:java\"") == Set("src/A.java"))
+  }
+
+  test("every phrase is required in both modes and words are optional beside one") {
+    Seq("and", "or").foreach(mode => {
+      assert(pathsOf("\"new Token\" \"Token x\"", mode) == Set("src/A.java"))
+      assert(pathsOf("\"new Token\" zzzznothing", mode) == pathsOf("\"new Token\""))
+    })
+    //a word outside raises the rank of the files that hold it
+    assert(phraseSearcher.search("\"new Token\" parser").hits.head.path == "tools/Parser.java")
+    assert(phraseSearcher.search("\"new Token\" parser").hits.head.matchedTerms.contains("parser"))
+    assert(pathsOf("\"new Token\" lang:scala") == Set("tools/Lexer.scala", "src/C.scala"))
+    assert(pathsOf("\"new Token\" parser repo:r/one path:A") == Set("src/A.java"))
+  }
+
+  test("total counts every phrase match past k") {
+    val result = phraseSearcher.search("\"new Token\"", 1)
+    assert(result.hits.size == 1 && result.total == 4)
+  }
+
+  test("a query with no searchable term returns nothing") {
+    assert(phraseSearcher.search("\"===\"").total == 0)
+    assert(phraseSearcher.search("\"(\"").total == 0)
+    //beside a word, the termless phrase is checked in the files that word selects
+    assert(pathsOf("\"(\" x").isEmpty)
+    assert(pathsOf("\"(\" lexer") == Set("tools/Lexer.scala"))
+  }
+
+  test("a demo overlay file can be found by phrase") {
+    val s = new Searcher(store, 1.0)
+    s.overlay.add("phraseDemo")
+    val result = s.search("\"int phraseDemo(int x)\"")
+    assert(result.hits.map(_.demo) == Seq(true))
+    assert(s.search("\"phraseDemo int\"").total == 0)
+  }
+
+  test("snippet centres on the first phrase match and marks the phrase") {
+    val hit = phraseSearcher.search("\"new Token(y)\"").hits.head
+    val marked = hit.snippet.flatMap(l => l.matches.map { case (s, e) => (l.number, l.text.substring(s, e)) })
+    //a match over two lines is one range per line
+    assert(marked == Seq((1, "new"), (2, "    Token(y)")))
+    val withWord = phraseSearcher.search("\"Token new\" count").hits.head
+    val texts = withWord.snippet.flatMap(l => l.matches.map { case (s, e) => l.text.substring(s, e) })
+    assert(texts == Seq("Token new", "count-1", "count_2"))
+  }
+
+  test("phrase ranges are merged and clipped at the line limit") {
+    val lines = Searcher.fileLines("aa bb cc\n" + "x" * 298 + " bb cc", Set("cc"), Seq("aa bb", "bb cc"))
+    assert(lines.head._2 == Seq((0, 8)))
+    assert(lines(1)._2 == Seq((299, 304)))
+    val snippet = Searcher.makeSnippet("x" * 298 + " bb cc", Set.empty[String], Seq("bb cc"))
+    assert(snippet.head.matches == Seq((299, 300)))
+  }
 }
