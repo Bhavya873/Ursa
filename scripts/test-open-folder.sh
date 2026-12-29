@@ -117,6 +117,18 @@ check_listeners
 [ "$indexing_listeners" -gt 0 ] && [ "$listeners" -gt "$indexing_listeners" ] || fail "no listener was checked"
 grep -q "Indexed 2 Java and Scala files. Ursa is at http://127.0.0.1:$port " "$work/open.log" || fail "no file count and address"
 
+# sends the start of a request and nothing more; the server must close it, not keep a thread waiting
+stalled() {
+  local started=$SECONDS line
+  exec 3<> "/dev/tcp/127.0.0.1/$port"
+  printf '%b' "$1" >&3
+  read -r -t 30 line <&3 || true
+  exec 3>&-
+  [ $((SECONDS - started)) -lt 25 ] || fail "an unfinished request was kept open: $1"
+}
+stalled 'GET /api/health HTTP/1.1\r\nHost: x\r\n'
+stalled 'POST /api/explain HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n'
+
 answer="$(URSA_URL="http://127.0.0.1:$port" "$ursa" search zebraParts)"
 [[ "$answer" == *"1 file matches."*"my project src/demo/App.java:6"* ]] || fail "search: $answer"
 answer="$(URSA_URL="http://127.0.0.1:$port" "$ursa" search giraffeCount)"

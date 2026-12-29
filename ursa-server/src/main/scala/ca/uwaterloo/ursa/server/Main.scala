@@ -10,7 +10,13 @@ object Main {
 
   val log: Logger = Logger.getLogger(getClass.getName)
 
+  //the jdk server waits for ever for a request unless told otherwise, and a waiting request holds an http thread
+  private val requestSecondsProperty = "sun.net.httpserver.maxReqTime"
+  private val requestSeconds = "10"
+
   def main(args: Array[String]): Unit = {
+    //read once by the jdk, so it is set before the server is created; -D on the command line wins
+    if (System.getProperty(requestSecondsProperty) == null) System.setProperty(requestSecondsProperty, requestSeconds)
     val config = ServerConfig.fromEnv(System.getenv().asScala.toMap)
     log.info("index dir: " + config.indexDir)
     log.info("rank weight: " + config.rankWeight + ", rate limit: " + config.ratePerMinute + "/min, timeout: " +
