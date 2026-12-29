@@ -41,6 +41,19 @@ class CorpusBuilderSpec extends AnyFunSuite {
     assert(skipReason("src/Build.java", "class Build {}".getBytes) == "")
   }
 
+  test("a file that cannot be read is skipped and counted, not fatal") {
+    val repo = Files.createTempDirectory("ursa-unreadable").toFile
+    write(repo, "Good.java", "class Good {}\n")
+    write(repo, "Locked.java", "class Locked {}\n")
+    write(repo, "LICENSE", "Apache License\nVersion 2.0\n")
+    Seq("Locked.java", "LICENSE").foreach(rel => new File(repo, rel).setReadable(false))
+    //root reads everything, so there would be nothing to check
+    assume(!new File(repo, "Locked.java").canRead)
+    val reasons = CorpusBuilder.readRepo("r", repo.getPath).map(c => (c.path, c.reason)).toMap
+    assert(reasons == Map("Good.java" -> "", "Locked.java" -> "unreadable", "LICENSE" -> "otherExtension"))
+    assert(CorpusBuilder.repoLicense(repo) == "other")
+  }
+
   test("licence detection") {
     assert(CorpusBuilder.detectLicense("Apache License\nVersion 2.0, January 2004") == "Apache-2.0")
     assert(CorpusBuilder.detectLicense("MIT License\n\nPermission is hereby granted, free of charge, to any person") == "MIT")

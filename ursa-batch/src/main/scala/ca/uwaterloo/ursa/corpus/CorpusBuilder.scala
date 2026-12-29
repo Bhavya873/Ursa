@@ -1,8 +1,9 @@
 package ca.uwaterloo.ursa.corpus
 
 import java.io.File
+import java.io.IOException
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, LinkOption, Paths, StandardCopyOption}
+import java.nio.file.{Files, Path => LocalPath, Paths, StandardCopyOption}
 import java.security.MessageDigest
 
 import ca.uwaterloo.ursa.{Conf, Config}
@@ -128,7 +129,8 @@ object CorpusBuilder {
     if (licenseFiles.isEmpty) {
       "none"
     } else {
-      val detected = licenseFiles.map(f => detectLicense(new String(Files.readAllBytes(f.toPath), StandardCharsets.UTF_8))).toSeq
+      //a licence that cannot be read is an unrecognised one, so --permissive-only leaves the repo out
+      val detected = licenseFiles.map(f => readBytes(f.toPath).map(b => detectLicense(new String(b, StandardCharsets.UTF_8))).getOrElse("other")).toSeq
       detected.find(MergeCorpus.permissiveLicenses.contains).getOrElse(detected.head)
     }
   }
@@ -180,6 +182,17 @@ object CorpusBuilder {
     }
   }
 
+  //none, with a warning, for a file that cannot be read, so one locked file does not stop the job
+  private def readBytes(file: LocalPath): Option[Array[Byte]] = {
+    try {
+      Some(Files.readAllBytes(file))
+    } catch {
+      case e: IOException =>
+        log.warn("Cannot read " + file + ": " + e)
+        None
+    }
+  }
+
   //reads every file of one repo and says whether it is kept
   def readRepo(repo: String, repoDir: String): Seq[Candidate] = {
     listFiles(new File(repoDir), "").map { rel =>
@@ -189,10 +202,10 @@ object CorpusBuilder {
       if (skippedUnread != "") {
         Candidate(repo, rel, "", getLang(rel), sizeBytes, "", skippedUnread)
       } else {
-        val bytes = Files.readAllBytes(file)
-        val reason = skipForContent(bytes)
+        val bytes = readBytes(file)
+        val reason = bytes.map(skipForContent).getOrElse("unreadable")
         if (reason == "") {
-          Candidate(repo, rel, sha256(bytes), getLang(rel), sizeBytes, new String(bytes, StandardCharsets.UTF_8), "")
+          Candidate(repo, rel, sha256(bytes.get), getLang(rel), sizeBytes, new String(bytes.get, StandardCharsets.UTF_8), "")
         } else {
           Candidate(repo, rel, "", getLang(rel), sizeBytes, "", reason)
         }

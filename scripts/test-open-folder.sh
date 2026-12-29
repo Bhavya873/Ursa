@@ -32,7 +32,9 @@ printf '%s\n' 'package demo;' '' 'import com.google.common.base.Splitter;' '' 'c
   '  Object zebraParts(String text) { return Splitter.on(",").split(text); }' '}' > "$folder/src/demo/App.java"
 printf '%s\n' 'package demo' '' 'object Worker {' '  def giraffeCount(items: Seq[String]): Int = items.size' '}' > "$folder/src/demo/Worker.scala"
 printf '%s\n' 'class Built { int zebraParts; }' > "$folder/target/Built.java"
-snapshot() { (cd "$folder" && find . -type f -exec cksum {} + | sort); }
+printf '%s\n' 'class Locked {}' > "$folder/src/demo/Locked.java"
+chmod 000 "$folder/src/demo/Locked.java"
+snapshot() { (cd "$folder" && find . -type f -perm -u+r -exec cksum {} + | sort); }
 before="$(snapshot)"
 
 listening() { (exec 3<> "/dev/tcp/127.0.0.1/$1") 2> /dev/null; }
@@ -115,6 +117,8 @@ grep -q '"ownFolder":true' "$work/health.json" || fail "the server never answere
 indexing_listeners=$listeners
 check_listeners
 [ "$indexing_listeners" -gt 0 ] && [ "$listeners" -gt "$indexing_listeners" ] || fail "no listener was checked"
+# root reads everything, so only an ordinary user sees the file skipped
+[ -r "$folder/src/demo/Locked.java" ] || grep -q "could not be read: 1$" "$work/open.log" || fail "no note about the unreadable file"
 grep -q "Indexed 2 Java and Scala files. Ursa is at http://127.0.0.1:$port " "$work/open.log" || fail "no file count and address"
 
 # sends the start of a request and nothing more; the server must close it, not keep a thread waiting
