@@ -1,0 +1,12 @@
+#!/bin/sh
+# search Ursa from the terminal through a running server (URSA_URL, default http://localhost:8080)
+# usage: ursa search <words...> | ursa usages <class>, each with --json
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+jar=$here/../ursa-server/target/ursa-server-1.0.jar
+if [ ! -f "$jar" ]; then
+  echo "ursa: jar not found: $jar (build it with: scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests)" >&2
+  exit 1
+fi
+. "$here/lib-java.sh"
+exec "$java_bin" -cp "$jar" ca.uwaterloo.ursa.server.UrsaCli "$@"
