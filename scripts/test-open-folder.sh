@@ -89,8 +89,14 @@ refuses() {
   output="$(TMPDIR="$work/tmp" PORT="$port" "$@" 2>&1)" || status=$?
   [ "$status" != 0 ] || fail "accepted: $*"
   [[ "$output" == *"$message"* ]] || fail "expected '$message', got: $output"
+  [[ "$output" != *"Exception in thread"* ]] || fail "stack trace from: $*"
   [ "$(ls -A "$work/tmp")" = "$temp_before" ] || fail "temp directory left by: $*"
 }
+
+server_script="$root/scripts/start-server.sh"
+refuses "PORT must be a number from 0 to 65535, not eighty" env PORT=eighty sh "$server_script"
+refuses "cannot load the index in $work/none" env URSA_INDEX_DIR="$work/none" sh "$server_script"
+refuses "missing stats.json" env URSA_INDEX_DIR="$work/empty" sh "$server_script"
 
 refuses "not a folder" "$ursa" open "$work/missing"
 refuses "usage: ursa open <folder>" "$ursa" open
@@ -141,6 +147,8 @@ answer="$(URSA_URL="http://127.0.0.1:$port" "$ursa" usages Splitter)"
 [[ "$answer" == *"com.google.common.base.Splitter: imported by 1 file in 1 repository."*"my project src/demo/App.java:6"* ]] || fail "usages: $answer"
 
 refuses "port $port is already in use" "$ursa" open "$folder"
+index="$(dirname "$(find "$work/tmp" -name stats.json)")"
+refuses "cannot listen on 127.0.0.1:$port" env HOST=127.0.0.1 URSA_INDEX_DIR="$index" sh "$server_script"
 stop TERM 143
 [ "$(snapshot)" = "$before" ] || fail "the folder was changed"
 echo "ok: ursa open indexes a folder, serves it on loopback only and removes its index"
