@@ -74,3 +74,8 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 ## 2026-12-28: class usage page
 - A separate page with a plain GET form (`/usage.html?class=`), so Back, reload and shared links work without history code.
 - The count sentence says "Imported by", because that is what the API counts.
+
+## Home page leads with class usage (2026-12-28)
+- `/` asks for a class name and submits to `/usage.html`. Keyword search moved unchanged to `/search.html`.
+- Links shared as `/?q=...` get a 302 to `/search.html` with the raw query, so filters and mode survive.
+- The five examples are fixed in `index.html`, so the page works without JavaScript. Each had at least one expected answer in `results/usage-score-after.json` (checked by `home.test.mjs`).

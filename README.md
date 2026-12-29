@@ -16,7 +16,7 @@ The "How it works" page walks through the pipeline.
 
 The Benchmarks page shows the files in `results/`.
 
-The UI has three pages (Search, How it works, Benchmarks) and a dark mode, for example `docs/screenshots/search-dark.png`.
+The home page takes a class name and shows how indexed projects use it (`docs/screenshots/home.png`; this needs an index with import data). The other pages are Code search, Class usage, How it works and Benchmarks. There is a dark mode, for example `docs/screenshots/search-dark.png`.
 
 ## Problem, solution, technical solution
 
