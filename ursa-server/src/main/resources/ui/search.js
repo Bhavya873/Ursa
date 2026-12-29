@@ -62,7 +62,7 @@ function show(next) {
     message.hidden = true;
     renderedCount = "";
     countEl.textContent = "";
-    document.title = "ursa";
+    document.title = "Code search - ursa";
     // removing the only filter of a filters-only search hides the controls; keep the keyboard somewhere
     if (inResults) input.focus();
     intro.hidden = false;

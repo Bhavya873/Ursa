@@ -76,13 +76,13 @@ function step(direction) {
 function resultsUrl() {
   try {
     const from = new URL(document.referrer);
-    if (from.origin === location.origin && from.pathname === "/" && from.searchParams.get("q") === q) {
+    if (from.origin === location.origin && from.pathname === "/search.html" && from.searchParams.get("q") === q) {
       return from.pathname + from.search;
     }
   } catch (e) {
     // no referrer
   }
-  return "/?" + new URLSearchParams({ q }).toString();
+  return "/search.html?" + new URLSearchParams({ q }).toString();
 }
 
 function renderTitle(repo, path) {

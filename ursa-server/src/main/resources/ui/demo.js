@@ -133,7 +133,7 @@ async function findFile(name, added, started) {
       if (attempt < MAX_TRIES) await pause(RETRY_DELAY_MS, signal);
     }
     setStatus("The file was added, but the search did not return it after " + MAX_TRIES + " tries.");
-    link.href = "/?q=" + encodeURIComponent(name);
+    link.href = "/search.html?q=" + encodeURIComponent(name);
   } catch (err) {
     if (wasCancelled(err)) return;
     setStatus("The file was added, but the search failed. " + describeError(err));
@@ -148,7 +148,7 @@ function showFound(name, added, started, hit, res, rankWeight) {
   const row = foldHits([hit])[0];
   clear(resultList);
   resultList.append(renderRow(row, res.termStats, rankWeight, name));
-  link.href = "/?q=" + encodeURIComponent(name);
+  link.href = "/search.html?q=" + encodeURIComponent(name);
   found.hidden = false;
   clear(metrics);
   setStatus("Added and found.");

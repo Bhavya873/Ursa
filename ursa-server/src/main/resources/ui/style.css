@@ -1,4 +1,4 @@
-/* Ursa design system, shared by every page. Sections: tokens, base, top bar, layout, text helpers, search page, tables and code. */
+/* Ursa design system, shared by every page. Sections: tokens, base, top bar, layout, text helpers, home page, search page, tables and code. */
 
 /* ---- tokens ---- */
 :root {
@@ -98,9 +98,10 @@ button { font: inherit; color: inherit; }
 }
 
 .topbar .search { flex: 1 1 14rem; min-width: 0; }
-.topbar .field { position: relative; }
+.field { position: relative; }
 
-.topbar input {
+.topbar input, .home input {
+  display: block;
   width: 100%;
   height: 32px;
   padding: 0 var(--s5) 0 var(--s3);
@@ -111,8 +112,8 @@ button { font: inherit; color: inherit; }
   font: 400 14px/1 var(--font-mono);
 }
 
-.topbar input::placeholder { color: var(--muted); }
-.topbar input:focus { border-color: var(--accent); }
+.topbar input::placeholder, .home input::placeholder { color: var(--muted); }
+.topbar input:focus, .home input:focus { border-color: var(--accent); }
 
 .keyhint {
   position: absolute;
@@ -129,7 +130,7 @@ button { font: inherit; color: inherit; }
 
 .field:focus-within .keyhint { display: none; }
 
-.topbar nav { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); }
+.topbar nav { display: flex; flex-wrap: wrap; margin-left: auto; gap: var(--s1) var(--s4); }
 .topbar nav a { color: var(--secondary); text-decoration: none; }
 .topbar nav a:hover { color: var(--text); text-decoration: underline; }
 .topbar nav a[aria-current="page"] { color: var(--text); font-weight: 500; }
@@ -168,6 +169,27 @@ button { font: inherit; color: inherit; }
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---- home page ---- */
+/* one column, narrower than the other pages, so the sentence, the box and the examples share their edges */
+.home { padding-top: var(--s6); }
+.home > * { max-width: 36rem; }
+.home h1 { font-size: 28px; line-height: 1.25; letter-spacing: -0.01em; }
+.home-search { margin-top: var(--s3); }
+.home-search label { display: block; font-size: 16px; color: var(--secondary); }
+.home-row { display: flex; gap: var(--s2); margin-top: var(--s4); }
+.home-row .field { flex: 1; min-width: 0; }
+/* 16px also stops phones zooming the page when the box takes focus */
+.home input { height: 40px; font-size: 16px; }
+.home-row button { flex: none; height: 40px; padding: 0 var(--s4); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--bg); font-weight: 500; cursor: pointer; }
+.home section { margin-top: var(--s6); }
+.home h2 { font-weight: 400; padding-bottom: var(--s1); border-bottom: 1px solid var(--border); }
+.home-examples li { border-bottom: 1px solid var(--border); }
+/* the whole row is the link; the underline marks the class name alone */
+.home-examples a { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: baseline; column-gap: var(--s4); padding: var(--s2) 0; text-decoration: none; }
+.home-examples a:hover .mono { text-decoration: underline; }
+.home-examples .mono + span { color: var(--muted); font-size: 13px; }
+.home-collection { margin-top: var(--s3); }
 
 /* ---- search page ---- */
 #intro p + p { margin-top: var(--s2); }

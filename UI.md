@@ -1,15 +1,15 @@
 # Ursa UI
 
-Plain HTML, CSS and JavaScript served by the Scala server from `ursa-server/src/main/resources/ui/`. Four pages in the top bar (Search, Class usage, How it works, Benchmarks) and a full-file page opened from a hit.
+Plain HTML, CSS and JavaScript served by the Scala server from `ursa-server/src/main/resources/ui/`. A home page (the wordmark), four pages in the top bar (Code search, Class usage, How it works, Benchmarks) and a full-file page opened from a hit.
 
 ## Goal
 
-It should look like a developer tool: dense, left-aligned, the code is the content. No hero, no cards, no decoration. The box is keyword search (BM25) over Java and Scala code, not semantic search.
+It should look like a developer tool: dense, left-aligned, the code is the content. No hero artwork, no cards, no decoration. The home page asks for a class name; Code search is keyword search (BM25) over Java and Scala code, not semantic search.
 
 ## Design rules (`style.css`, shared by every page)
 
 - Colour tokens as CSS variables on `:root`, with a light and a dark set (`prefers-color-scheme`): `--bg`, `--text`, `--secondary`, `--muted`, `--border`, `--code-bg`, `--line-bg` (the line named by the address), `--accent`, `--mark`.
-- Type: system sans at 14 px body, 16 px for headings, two weights only (400 and 500). Monospace for paths, code and numbers; tabular numerals.
+- Type: system sans at 14 px body, 16 px for headings, 13 px for secondary text, 28 px for the home heading only; two weights only (400 and 500). Monospace for paths, code and numbers; tabular numerals.
 - Spacing: a 4 px scale (`--s1` to `--s6`, 4 to 32 px).
 - Radius at most 6 px (`--radius`). No shadows, no gradients, no animation.
 - One accent colour, used only for links, focus rings and the current state. The file page adds two quiet syntax colours (`--kw`, `--str`); comments use `--muted`.
@@ -17,7 +17,9 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 
 ## Pages
 
-**Search (`/`)**: top bar with wordmark, search field and nav; a line saying what is searched (collection numbers come from `/api/health`) and three example queries; then the result list. Controls above the list: Language (All / Java / Scala), Repository, Path, Match (all words / any word) and, when a filter is set, Clear filters.
+**Home (`/`)**: what Ursa is for. The heading "See how real projects use it", one labelled box for a class name (a plain GET form to `/usage.html`, so it works without JavaScript), five example classes with their libraries, and one line with the file and repository counts from `/api/health` (hidden when health cannot be read). The top bar has no search field here. The examples need an index with import data; `home.test.mjs` checks that each one found an expected answer in `results/usage-score-after.json`.
+
+**Code search (`/search.html`)**: top bar with wordmark, search field and nav; a line saying what is searched (collection numbers come from `/api/health`) and three example queries; then the result list. Controls above the list: Language (All / Java / Scala), Repository, Path, Match (all words / any word) and, when a filter is set, Clear filters.
 
 **Class usage (`/usage.html?class=Splitter`)**: how indexed projects use one class. The top bar field takes a class name here (a plain GET form, so Back, reload and sharing need no history code). The heading is the full class name, then "Imported by N files in M repositories" (imports, not uses) and how many files are shown (10 are asked for), then up to 5 other classes with the same simple name. Each file has its path (opens the file page at the first use line), language, licence, a GitHub link at that line, Copy, and the example with line numbers and the class name marked. Shared indentation is removed on screen, and Copy puts exactly those lines on the clipboard. Where the clipboard is missing (plain HTTP outside localhost) or refuses, the code is selected and the page says to copy it with the keyboard. There is no Copy button when the line had to be cut.
 
@@ -37,6 +39,7 @@ It should look like a developer tool: dense, left-aligned, the code is the conte
 
 ## Search behaviour
 
+- Keyword search was at `/` before the home page. The server redirects `/?q=...` to `/search.html` with the same query, so old links keep working.
 - URL state: `q` and `mode` (`or`; `and` is the default). Defaults are left out. Each search pushes a history entry, so Back and Forward walk through searches, and a URL can be shared.
 - Filters: `lang:`, `repo:` and `path:` live in `q` itself, so there is one place that holds them. The controls follow the box as it is typed; the address and the results update when the search is submitted or a control is used. A repeated filter keeps only the last one, as the server does. A link with the older `lang=` parameter is read and rewritten. Repository takes the full `owner/name` (suggestions are the repositories seen in results so far); Path matches any part of a path; neither value can hold a space. Enter or leaving a changed field applies it.
 - Folding of copies: hits with the same snippet are shown as one row (the copy with the shortest path) plus a "N more copies" line listing the others. Hits with an empty or brace-only snippet are never folded.
@@ -63,9 +66,10 @@ Searches and demo requests share one `AbortController` (`startRequest()` in `api
 
 | File | Role |
 |---|---|
-| `index.html`, `how.html`, `benchmarks.html` | page markup |
-| `style.css` | tokens, base, top bar, search page, tables and code (all pages) |
+| `index.html`, `search.html`, `how.html`, `benchmarks.html` | page markup |
+| `style.css` | tokens, base, top bar, home page, search page, tables and code (all pages) |
 | `how.css`, `benchmarks.css` | page-only rules |
+| `home.js` | home page collection line and the `/` shortcut (pages and links tested by `home.test.mjs`) |
 | `main.js` | search page start, collection line from `/api/health` |
 | `search.js` | history, search, filter controls, states, related terms |
 | `query.js` | the address and the filters in the query text (tested by `query.test.mjs`) |

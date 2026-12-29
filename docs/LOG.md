@@ -231,3 +231,10 @@ The second review found that a repo's own files were still ordered by token coun
 ## 2026-12-28: a cut example line linked to the import line
 - When every line using a class is over 300 characters and the name starts past the cut, the example line has no marks, and the file and GitHub links opened the import line. They now use the example's first line.
 - Also fixed: focus dropped to the page while Retry ran, and an empty status message was hidden from screen readers.
+
+## Home page (2026-12-28)
+- Checked on a scratch index built from the 40-repo corpus (`data/usage-index`, not committed), in headless Chromium at 1280 and 375 px, light and dark, and by keyboard: home (normal, health failed, focused, empty submit), code search (idle, results), class usage from each example.
+- The served 40-repo index has no `imports.tsv`. On it every home example answers "built without import data". It has to be rebuilt before this page goes live.
+- Weak: on wide screens the right half of the home page is empty; "it" in the heading has no referent until the next sentence.
+- Weak (usage page, not changed): the second `CacheBuilder` result has no usage line; a long class name breaks mid-word at 375 px.
+- Not done: screen reader pass.

@@ -12,7 +12,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a class="wordmark" href="/">ursa</a>
-      <form id="search-form" class="search" role="search" action="/" method="get">
+      <form id="search-form" class="search" role="search" action="/search.html" method="get">
         <div class="field">
           <input id="q" type="text" name="q" aria-label="Search code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" aria-keyshortcuts="/">
           <span class="keyhint" aria-hidden="true">/</span>
@@ -20,7 +20,7 @@
         <button type="submit" class="visually-hidden" tabindex="-1">Search</button>
       </form>
       <nav aria-label="Pages">
-        <a href="/">Search</a>
+        <a href="/search.html">Code search</a>
         <a href="/usage.html">Class usage</a>
         <a href="/how.html" aria-current="page">How it works</a>
         <a href="/benchmarks.html">Benchmarks</a>
@@ -217,7 +217,7 @@
         <div id="demo-found" hidden>
           <ol id="demo-result" class="results"></ol>
           <p id="demo-metrics" class="small"></p>
-          <p class="small"><a id="demo-link" href="/">Open this search</a></p>
+          <p class="small"><a id="demo-link" href="/search.html">Open this search</a></p>
         </div>
         <p class="note small demo-note">Temporary: kept in memory until the server restarts. It does not rebuild the main index.</p>
       </div>

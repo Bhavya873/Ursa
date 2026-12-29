@@ -53,7 +53,10 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
       if (path.startsWith("/api/")) {
         handleApi(exchange, method, path)
       } else if (method == "GET" || method == "HEAD") {
-        serveStatic(exchange, path)
+        oldSearchLink(exchange, path) match {
+          case Some(target) => redirect(exchange, target)
+          case None => serveStatic(exchange, path)
+        }
       } else {
         send(exchange, 405, "text/plain; charset=utf-8", "method not allowed".getBytes(StandardCharsets.UTF_8))
       }
@@ -320,6 +323,18 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
     "js" -> "application/javascript; charset=utf-8",
     "svg" -> "image/svg+xml"
   )
+
+  //keyword search used to be the home page, so links like /?q=splitter are sent on to its new address
+  private def oldSearchLink(exchange: HttpExchange, path: String): Option[String] = {
+    val raw = Option(exchange.getRequestURI.getRawQuery).getOrElse("")
+    val isHome = path == "/" || path == "/index.html"
+    if (isHome && raw.split("&").exists(p => p == "q" || p.startsWith("q="))) Some("/search.html?" + raw) else None
+  }
+
+  private def redirect(exchange: HttpExchange, target: String): Unit = {
+    exchange.getResponseHeaders.set("Location", target)
+    exchange.sendResponseHeaders(302, -1)
+  }
 
   private def serveStatic(exchange: HttpExchange, rawPath: String): Unit = {
     val name = if (rawPath == "/" || rawPath == "/index.html") "index.html" else rawPath.stripPrefix("/")

@@ -3,23 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ursa</title>
-  <meta name="description" content="Keyword search over Java and Scala code in open-source repositories.">
+  <title>ursa: see how real projects use a Java or Scala class</title>
+  <meta name="description" content="See how open-source Java and Scala projects use a class before writing your own code.">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="wordmark" href="/" data-nav>ursa</a>
-      <form id="search-form" class="search" role="search">
-        <div class="field">
-          <input id="q" type="text" name="q" aria-label="Search code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500" aria-keyshortcuts="/">
-          <span class="keyhint" aria-hidden="true">/</span>
-        </div>
-        <button type="submit" class="visually-hidden" tabindex="-1">Search</button>
-      </form>
+      <a class="wordmark" href="/" aria-current="page">ursa</a>
       <nav aria-label="Pages">
-        <a href="/" aria-current="page" data-nav>Search</a>
+        <a href="/search.html">Code search</a>
         <a href="/usage.html">Class usage</a>
         <a href="/how.html">How it works</a>
         <a href="/benchmarks.html">Benchmarks</a>
@@ -27,61 +20,38 @@
     </div>
   </header>
 
-  <main class="page">
-    <h1 class="visually-hidden">Ursa code search</h1>
-    <section id="intro">
-      <p id="collection">Keyword search over Java and Scala code from open-source repositories.</p>
-      <p class="examples">Examples:
-        <a href="/?q=rate+limiter" data-nav class="mono">rate limiter</a>
-        <a href="/?q=loading+cache" data-nav class="mono">loading cache</a>
-        <a href="/?q=splitter" data-nav class="mono">splitter</a>
-        <a href="/?q=IO+effect" data-nav class="mono">IO effect</a>
-      </p>
+  <main class="page home">
+    <h1>See how real projects use it</h1>
+
+    <form class="home-search" role="search" action="/usage.html">
+      <label for="q">Type a Java or Scala class name to read the code that uses it.</label>
+      <div class="home-row">
+        <div class="field">
+          <input id="q" type="text" name="class" placeholder="Class name" required maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" aria-keyshortcuts="/">
+          <span class="keyhint" aria-hidden="true">/</span>
+        </div>
+        <button type="submit">Show usage</button>
+      </div>
+    </form>
+
+    <section aria-labelledby="examples-h">
+      <h2 id="examples-h" class="small muted">Examples</h2>
+      <ul class="home-examples">
+        <li><a href="/usage.html?class=CacheBuilder"><span class="mono">CacheBuilder</span> <span>Guava</span></a></li>
+        <li><a href="/usage.html?class=LoggerFactory"><span class="mono">LoggerFactory</span> <span>SLF4J</span></a></li>
+        <li><a href="/usage.html?class=ArgumentCaptor"><span class="mono">ArgumentCaptor</span> <span>Mockito</span></a></li>
+        <li><a href="/usage.html?class=FileUtils"><span class="mono">FileUtils</span> <span>Apache Commons IO</span></a></li>
+        <li><a href="/usage.html?class=Decoder"><span class="mono">Decoder</span> <span>circe, Scala</span></a></li>
+      </ul>
     </section>
 
-    <section id="search-area" hidden>
-      <h2 class="visually-hidden">Results</h2>
-      <form id="filters" class="filters small" aria-label="Filters">
-        <div class="filter" role="group" aria-label="Language">
-          <span class="filter-name" aria-hidden="true">Language</span>
-          <span class="choices">
-            <button type="button" class="toggle" data-lang="" aria-pressed="true">All</button>
-            <button type="button" class="toggle" data-lang="java" aria-pressed="false">Java</button>
-            <button type="button" class="toggle" data-lang="scala" aria-pressed="false">Scala</button>
-          </span>
-        </div>
-        <label class="filter">
-          <span class="filter-name">Repository</span>
-          <input id="repo" type="text" name="repo" list="repos" placeholder="owner/name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100">
-        </label>
-        <datalist id="repos"></datalist>
-        <label class="filter">
-          <span class="filter-name">Path</span>
-          <input id="path" type="text" name="path" placeholder="any part of it" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100">
-        </label>
-        <div class="filter" role="group" aria-label="Match">
-          <span class="filter-name" aria-hidden="true">Match</span>
-          <span class="choices">
-            <button type="button" class="toggle" data-mode="and" aria-pressed="true">all words</button>
-            <button type="button" class="toggle" data-mode="or" aria-pressed="false">any word</button>
-          </span>
-        </div>
-        <button type="button" id="clear-filters" class="linkish" hidden>Clear filters</button>
-        <button type="submit" class="visually-hidden" tabindex="-1">Apply filters</button>
-      </form>
-      <div id="summary" class="summary secondary small">
-        <span id="count" role="status"></span>
-        <span id="related" class="related" hidden></span>
-      </div>
-      <p id="message" class="note" hidden></p>
-      <ol id="results" class="results"></ol>
-    </section>
+    <p id="collection" class="home-collection small muted" hidden></p>
   </main>
 
   <footer class="page footer muted small">
     <p>Results link to their source repositories. Check each licence before reuse.</p>
   </footer>
 
-  <script type="module" src="/main.js"></script>
+  <script type="module" src="/home.js"></script>
 </body>
 </html>
