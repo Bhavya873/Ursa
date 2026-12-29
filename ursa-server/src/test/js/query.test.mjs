@@ -73,6 +73,25 @@ test("only a query of filters alone asks for a word", () => {
     "No files match with these filters. Repository takes the full owner/name.");
 });
 
+test("a quoted phrase stays whole, spacing and filter keys included", () => {
+  const q = '"new  Token("x")" lang:java';
+  assert.equal(normaliseQuery("  " + q + "  "), q);
+  assert.deepEqual(readFilters('"lang:scala repo:a/b" x'), { lang: "", repo: "", path: "" });
+  assert.deepEqual(stateFromSearch(new URL(urlFor({ q, mode: "and" }), "http://x").search), { q, mode: "and" });
+  assert.equal(withFilter(q, "repo", "a/b"), q + " repo:a/b");
+  assert.equal(withFilter('"a lang:x b" lang:java', "lang", "scala"), '"a lang:x b" lang:scala');
+  assert.equal(withoutFilters(q), '"new  Token("x")"');
+  // unclosed: split on spaces as before
+  assert.equal(normaliseQuery('"new   Token'), '"new Token');
+});
+
+test("an empty result for a phrase says the quoted text was not found", () => {
+  assert.deepEqual(emptyNote('"new Token" x', ["new", "token"], "and"), { text: "The quoted text was not found.", anyWord: false });
+  assert.deepEqual(emptyNote('"new Token" lang:java', ["new", "token"], "and"),
+    { text: "No files match with these filters.", anyWord: false });
+  assert.deepEqual(emptyNote('"==="', [], "and"), { text: "No files match.", anyWord: false });
+});
+
 test("offers carry their file count and name any filter a close word drops", () => {
   const rows = helpRows("respnse lang:scala", {
     suggestions: [{ query: "response", total: 1 }],
