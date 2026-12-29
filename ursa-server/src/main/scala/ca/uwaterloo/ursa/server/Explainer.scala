@@ -33,8 +33,9 @@ object Explainer {
     frequencies.foreach { case (term, _) => postingsByTerm(term) = termToPostings(term).toSeq }
 
     //example terms: most lines first, then most frequent
+    val countOf = frequencies.toMap
     val shown = postingsByTerm.toSeq.sortBy { case (term, postings) =>
-      (-postings.size, -frequencies.find(_._1 == term).map(_._2).getOrElse(0), term)
+      (-postings.size, -countOf(term), term)
     }.take(maxTermsShown)
 
     var totalRaw = 0
@@ -99,16 +100,9 @@ object Explainer {
     }
   }
 
-  //the bytes of each posting, found from the growth of the encoding as postings are added
+  //each posting is its gap and tf, so encoding (gap, tf) alone gives its bytes inside the list
   private def perPostingHex(postings: Seq[(Long, Int)]): Seq[String] = {
-    val whole = PostingsCodec.encode(postings)
-    var start = 0
-    postings.indices.map(i => {
-      val end = PostingsCodec.encode(postings.take(i + 1)).length
-      val piece = hex(whole.slice(start, end))
-      start = end
-      piece
-    })
+    gaps(postings).zip(postings).map { case (gap, (_, tf)) => hex(PostingsCodec.encode(Seq((gap, tf)))) }
   }
 
   def hex(bytes: Array[Byte]): String = {

@@ -7,6 +7,9 @@ import scala.collection.mutable.ArrayBuffer
 //written values may also be Int, Long, Option and Array
 object Json {
 
+  //the reader recurses once per level, so hostile nesting would overflow the stack
+  private val maxDepth = 100
+
   def parse(text: String): Any = {
     val parser = new Parser(text)
     val value = parser.readValue()
@@ -20,12 +23,6 @@ object Json {
   def write(value: Any): String = {
     val out = new StringBuilder()
     writeValue(value, out)
-    out.toString
-  }
-
-  def quote(text: String): String = {
-    val out = new StringBuilder()
-    writeString(text, out)
     out.toString
   }
 
@@ -86,6 +83,7 @@ object Json {
 
   private class Parser(text: String) {
     private var pos = 0
+    private var depth = 0
 
     def atEnd: Boolean = pos >= text.length
 
@@ -97,14 +95,22 @@ object Json {
       skipSpaces()
       if (atEnd) throw new IllegalArgumentException("unexpected end of json")
       text.charAt(pos) match {
-        case '{' => readObject()
-        case '[' => readArray()
+        case '{' => nested(readObject())
+        case '[' => nested(readArray())
         case '"' => readString()
         case 't' => readWord("true", true)
         case 'f' => readWord("false", false)
         case 'n' => readWord("null", null)
         case _ => readNumber()
       }
+    }
+
+    private def nested(read: => Any): Any = {
+      depth += 1
+      if (depth > maxDepth) throw new IllegalArgumentException("json is nested deeper than " + maxDepth)
+      val value = read
+      depth -= 1
+      value
     }
 
     private def readWord(word: String, value: Any): Any = {

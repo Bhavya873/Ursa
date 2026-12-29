@@ -60,8 +60,6 @@ class IndexStore(val dir: File,
     }
   }
 
-  def compressedBytes(term: String): Int = postings.get(term).map(_.length).getOrElse(0)
-
   def doc(docId: Long): Option[DocInfo] = docs.get(docId)
 
   //built on the first file page, (repo, path) is stable across index rebuilds while docIds need not be
@@ -164,7 +162,10 @@ object IndexStore {
     }
     val source = Source.fromFile(file, "UTF-8")
     val text = try source.mkString finally source.close()
-    val map = Json.parse(text).asInstanceOf[Map[String, Any]]
+    val map = Json.parse(text) match {
+      case fields: Map[_, _] => fields.asInstanceOf[Map[String, Any]]
+      case _ => throw new IllegalArgumentException(file + " must hold a JSON object")
+    }
     def num(key: String): Double = map.get(key) match {
       case Some(d: Double) => d
       case Some(s: String) => parseDouble(s)

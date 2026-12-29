@@ -32,7 +32,9 @@ printf '%s\n' 'package demo;' '' 'import com.google.common.base.Splitter;' '' 'c
   '  Object zebraParts(String text) { return Splitter.on(",").split(text); }' '}' > "$folder/src/demo/App.java"
 printf '%s\n' 'package demo' '' 'object Worker {' '  def giraffeCount(items: Seq[String]): Int = items.size' '}' > "$folder/src/demo/Worker.scala"
 printf '%s\n' 'class Built { int zebraParts; }' > "$folder/target/Built.java"
-snapshot() { (cd "$folder" && find . -type f -exec cksum {} + | sort); }
+printf '%s\n' 'class Locked {}' > "$folder/src/demo/Locked.java"
+chmod 000 "$folder/src/demo/Locked.java"
+snapshot() { (cd "$folder" && find . -type f -perm -u+r -exec cksum {} + | sort); }
 before="$(snapshot)"
 
 listening() { (exec 3<> "/dev/tcp/127.0.0.1/$1") 2> /dev/null; }
@@ -87,8 +89,14 @@ refuses() {
   output="$(TMPDIR="$work/tmp" PORT="$port" "$@" 2>&1)" || status=$?
   [ "$status" != 0 ] || fail "accepted: $*"
   [[ "$output" == *"$message"* ]] || fail "expected '$message', got: $output"
+  [[ "$output" != *"Exception in thread"* ]] || fail "stack trace from: $*"
   [ "$(ls -A "$work/tmp")" = "$temp_before" ] || fail "temp directory left by: $*"
 }
+
+server_script="$root/scripts/start-server.sh"
+refuses "PORT must be a number from 0 to 65535, not eighty" env PORT=eighty sh "$server_script"
+refuses "cannot load the index in $work/none" env URSA_INDEX_DIR="$work/none" sh "$server_script"
+refuses "missing stats.json" env URSA_INDEX_DIR="$work/empty" sh "$server_script"
 
 refuses "not a folder" "$ursa" open "$work/missing"
 refuses "usage: ursa open <folder>" "$ursa" open
@@ -115,7 +123,21 @@ grep -q '"ownFolder":true' "$work/health.json" || fail "the server never answere
 indexing_listeners=$listeners
 check_listeners
 [ "$indexing_listeners" -gt 0 ] && [ "$listeners" -gt "$indexing_listeners" ] || fail "no listener was checked"
+# root reads everything, so only an ordinary user sees the file skipped
+[ -r "$folder/src/demo/Locked.java" ] || grep -q "could not be read: 1$" "$work/open.log" || fail "no note about the unreadable file"
 grep -q "Indexed 2 Java and Scala files. Ursa is at http://127.0.0.1:$port " "$work/open.log" || fail "no file count and address"
+
+# sends the start of a request and nothing more; the server must close it, not keep a thread waiting
+stalled() {
+  local started=$SECONDS line
+  exec 3<> "/dev/tcp/127.0.0.1/$port"
+  printf '%b' "$1" >&3
+  read -r -t 30 line <&3 || true
+  exec 3>&-
+  [ $((SECONDS - started)) -lt 25 ] || fail "an unfinished request was kept open: $1"
+}
+stalled 'GET /api/health HTTP/1.1\r\nHost: x\r\n'
+stalled 'POST /api/explain HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n'
 
 answer="$(URSA_URL="http://127.0.0.1:$port" "$ursa" search zebraParts)"
 [[ "$answer" == *"1 file matches."*"my project src/demo/App.java:6"* ]] || fail "search: $answer"
@@ -125,6 +147,8 @@ answer="$(URSA_URL="http://127.0.0.1:$port" "$ursa" usages Splitter)"
 [[ "$answer" == *"com.google.common.base.Splitter: imported by 1 file in 1 repository."*"my project src/demo/App.java:6"* ]] || fail "usages: $answer"
 
 refuses "port $port is already in use" "$ursa" open "$folder"
+index="$(dirname "$(find "$work/tmp" -name stats.json)")"
+refuses "cannot listen on 127.0.0.1:$port" env HOST=127.0.0.1 URSA_INDEX_DIR="$index" sh "$server_script"
 stop TERM 143
 [ "$(snapshot)" = "$before" ] || fail "the folder was changed"
 echo "ok: ursa open indexes a folder, serves it on loopback only and removes its index"

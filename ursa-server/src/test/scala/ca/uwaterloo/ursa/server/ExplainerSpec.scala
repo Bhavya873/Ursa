@@ -61,6 +61,15 @@ class ExplainerSpec extends AnyFunSuite {
     assert(totals("gapFixed").asInstanceOf[Int] <= totals("rawLongs").asInstanceOf[Int])
   }
 
+  //one term on very many lines took about half a minute when each posting re-encoded all before it
+  test("a long postings list is explained in linear time") {
+    val started = System.nanoTime()
+    val result = Explainer.explain("aa\n" * 40000)
+    val seconds = (System.nanoTime() - started) / 1e9
+    assert(result("terms").asInstanceOf[Seq[Map[String, Any]]].head("postingHex").asInstanceOf[Seq[String]].size == 40000)
+    assert(seconds < 10.0, "took " + seconds + " s")
+  }
+
   test("empty text explains to empty stages") {
     val empty = Explainer.explain("")
     assert(empty("tokenCount") == 0)

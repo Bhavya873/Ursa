@@ -250,6 +250,18 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(json(body).contains("terms"))
   }
 
+  test("a deeply nested demo body is the client's mistake") {
+    //the default body cap, which is large enough to overflow a recursive reader
+    val usual = new QueryServer(config.copy(maxBodyBytes = 20480), IndexStore.load(dir))
+    val port = usual.start()
+    try {
+      val conn = new URL("http://127.0.0.1:" + port + "/api/demo/add").openConnection().asInstanceOf[HttpURLConnection]
+      conn.setDoOutput(true)
+      conn.getOutputStream.write(("[" * 20000).getBytes(StandardCharsets.UTF_8))
+      assert(conn.getResponseCode == 400)
+    } finally usual.stop()
+  }
+
   test("explain rejects large bodies") {
     val (code, _) = request("POST", "/api/explain", "x" * 5000)
     assert(code == 413)

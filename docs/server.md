@@ -5,9 +5,11 @@ Scala `com.sun.net.httpserver` server plus a static UI (`ursa-server/src/main/re
 ## Run
 ```
 bash scripts/mvn.sh -B -q -pl ursa-server -am package
-URSA_INDEX_DIR=/path/to/index java -cp ursa-server/target/ursa-server-1.0.jar ca.uwaterloo.ursa.server.Main
+URSA_INDEX_DIR=/path/to/index scripts/start-server.sh
 ```
-The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with the main class as above.
+If a setting has a bad value, the index is missing or the port is taken, the server prints one line starting `ursa:` and exits with code 1.
+
+A request must arrive whole within 10 seconds, or its connection is closed (`-Dsun.net.httpserver.maxReqTime=<seconds>` in `JAVA_OPTS` changes this; `JAVA_OPTS` replaces the default, so keep `-Xmx` in it).
 
 ## Environment variables
 | Variable | Default | Meaning |
@@ -33,35 +35,19 @@ The shaded jar has no `Main-Class` (the pom is not edited), so use `-cp` with th
 - `GET /api/usages?class=&k=&tests=` : which files import a class and the lines that use it. `class` is a simple name (`Splitter`) or a full name (`com.google.common.base.Splitter`). Returns `{class, name, matches:[{name, files, repos}], totalFiles, suggestions:[{name, files, repos}], repos:[{repo, files}], files:[{repo, path, lang, license, commit, importLine, wildcard, totalLines, lines:[{line, text, matches:[[start,end]]}], example:{lines:[{line, text, matches:[[start,end]]}], complete}}]}`. `matches` lists every full name behind a simple name; `name` is the one with the most files (ties by name) and is the only one `totalFiles`, `repos` and `files` describe (`null` when the class is unknown). `totalFiles` and `repos` cover every importing file, `files` holds the first `k` (default 10, capped by `URSA_MAX_K`). Each file has at most 20 lines, cut to 300 characters; `totalLines` is the full count. `example` is a run of at most 12 consecutive lines to copy (rule in `DECISIONS.md`), `complete` is false when its one line had to be cut at 300 characters, and `example` is `null` when no line uses the class. `suggestions` is filled only when `totalFiles` is 0: at most 3 names spelled like `class` that some file imports, simple names for a simple `class` and full names for a full one, each with the `totalFiles` and repository count that asking for it returns. `wildcard` is true when only a wildcard import brings the class in. Errors: 400 for a missing, overlong or invalid name, 404 when the index has no import data. Demo overlay files are left out. `files` takes one file per repo in turn; inside a repo files go by how often the class token occurs, then path. When only one repo imports the class, its non-test files come first, then within those and within the tests, files no longer than the average indexed file before longer ones, then the token count, then path. Within a turn, code comes before tests, then files no longer than the average indexed file before longer ones, then repos by rank and name. `tests=only` keeps just the test files in that order (`totalFiles`, `repos` and `matches` still count every file); any other non-empty `tests` value is a 400. Matching rules and limits are in `DECISIONS.md`.
 - `GET /api/related?term=` : `{term, related:[{term, pmi}]}`.
 - `POST /api/explain` : raw code text body (max 20 KB). Each non-empty line is treated as one document. Returns `tokens`, `termFrequencies`, `terms:[{term, df, postings, gaps, hex, postingHex, sizes:{rawLongs, gapFixed, gapVariable}}]`, `totals`.
-- `GET /api/results` : `[{name, data}]`, one per `results/*.json` (`name` has `.json` stripped); `[]` when none. The UI recognises files by name and draws purpose-built views, falling back to a generic key/value table (nested objects as indented rows) for unknown files:
-  - `compression`: horizontal bars of bytes per format, with ratio vs raw and a generated one-line summary.
-  - `joins`: grouped bars (question x strategy) with a per-format toggle and a note naming the input and core count.
-  - `build-metrics` / `build`: single run (`{strategy, buildSeconds, ...}`) as stat cards, or `{input, runs:[{strategy, wallSeconds, metrics}]}` as a side-by-side table.
-  - `importgraph-stats`: stat cards plus a note that external imports count against coverage.
-  - `mr-*`: `{tool, job1, job2}` as stat cards; `{input, pairs:{...}, stripes:{...}}` (as in `mr-pairs-vs-stripes`) as side-by-side bars of job 2 wall seconds, MAP_OUTPUT_RECORDS and MAP_OUTPUT_BYTES. Comparison is per file only, never across files with different inputs.
-  - `scaling` (optional, shape defined here): `{"input": "...", "runs": [{"workers": 1, "cores": 4, "medianSeconds": 42.1, "runsSeconds": [43.0, 42.1, 41.5]}]}` drawn as a line chart of seconds vs workers with a "single host, shared cores" caveat.
-  Every card is labelled with the file's `input` value (or "not recorded in file"). A file whose shape does not match its view falls back to the generic table. `scripts/dev-results-ui.sh [index-dir]` serves the UI on port 8097 for checking.
-- `GET /api/health` : `{status, numDocs, numTerms, numRepos, generation, subset, ownFolder}` (`numRepos` = distinct repos in `docs.tsv`).
+- `GET /api/results` : `[{name, file, data}]`, one per `.json` or `.csv` file in the index's `results/`, or `[]`. For JSON, `name` has `.json` stripped and `data` is the parsed file; for CSV, `name` is the file name and `data` is `{csv: text}`. The Benchmarks page draws one section for each file it knows (see `benchmarks.js`) and ignores the rest.
+- `GET /api/health` : `{status, numDocs, numTerms, numRepos, rankWeight, generation, subset, ownFolder}` (`numRepos` = distinct repos in `docs.tsv`).
 - `POST /api/demo/add` `{"name":"<identifier>"}` : demo only, see below. `GET /api/demo/status` : `{enabled, overlayDocs, max}`.
 - Static UI (flat file names only): `/` (`index.html`), `/search.html`, `/usage.html`, `/how.html`, `/benchmarks.html` and `/file.html`, with `style.css`, `how.css`, `benchmarks.css` and the ES modules `home.js`, `main.js`, `api.js`, `dom.js`, `results.js`, `search.js`, `query.js`, `file.js`, `file-view.js`, `highlight.js`, `match-nav.js`, `demo.js`, `how.js`, `benchmarks.js`, `usage.js`, `usage-view.js`, `collection.js`. See `UI.md`. A GET or HEAD on `/` or `/index.html` with a `q` parameter is a 302 to `/search.html` with the same query.
 
 Errors are `{"error": "..."}` with no stack traces; details go to the log.
 
 ## Demo overlay (demo only)
-A deliberate, small addition for the "See a live update" interaction on the landing page. The base index stays read-only; the overlay is an in-memory set of synthetic example files **held in memory for this demo**. It is per process, never written to disk, and lost on restart. It is not Kafka, streaming or delta segments, and the Spark pipeline is not re-run.
+A deliberate, small addition for "Add a file and find it" on the How it works page. The base index stays read-only; the overlay is an in-memory set of synthetic example files **held in memory for this demo**. It is per process, never written to disk, and lost on restart. It is not Kafka, streaming or delta segments, and the Spark pipeline is not re-run.
 - `POST /api/demo/add` body `{"name":"ursaDemoab12cd"}`. The name must match `^[A-Za-z][A-Za-z0-9_]{2,40}$` (else 400). The server builds a fixed Java template (class `ExampleFromDemo` with `public static int <name>(int x) { return x * 2; }` and a one-line comment), tokenizes it with the same `Tokenizer`, and adds it. The document has docId = largest base docId + 1 + n (this equals base `numDocs` + n when docIds are 0..N-1, as in the pilot index, and never collides with hashed docIds), repo `ursa/demo-example`, path `demo/<name>.java`, lang `java`, license `demo`, repoRank 0.0. A duplicate name returns **409**. Response `{added, docId, tookMs, nameTokens, tokens:[{term,count}]}` (real tokenizer output). Rate limit and body-size cap apply as for other endpoints.
 - The overlay holds at most 50 documents; the oldest is dropped first (FIFO). Adds are serialized and searches use an immutable snapshot, so concurrent use is safe.
 - `Searcher` merges overlay postings with base postings at query time (AND/OR, `lang:`/`repo:`/`path:` filters, snippets from the in-memory text). BM25: `N` and `avgDocLen` come from the **base index only**; `df` is base df plus overlay df. Therefore a query that matches no overlay document scores exactly as before (regression test `DemoOverlaySpec`). Overlay hits carry `"demo":true`, shown as a "demo example" badge in the UI.
 - Searching the identifier: the UI sends the name as typed. Lowercasing alone would lose the camelCase split points (e.g. `ursaDemoQ1` -> `ursa`, `demo`, `q`, `1` plus the full token `ursademoq1`), so the AND query would miss.
-
-## Landing page example queries (tested)
-Tested on the pilot index (5,433 docs, 9 repos), AND mode, top 3 by final score. The box is keyword (BM25) search, not semantic search.
-| Button | Query | Top results |
-|---|---|---|
-| Limit requests | `rate limiter` | guava `RateLimiterTest.java` (android/guava-tests/...), `RateLimiter.java` (guava/src/...), `RateLimiter.java` (android/guava/src/...) |
-| Cache data | `loading cache` | guava `LoadingCache.java`, `ForwardingLoadingCache.java`, `EmptyCachesTest.java` (all under .../common/cache) |
-| Split text | `splitter` | guava `Splitter.java` (guava/src/...), `Splitter.java` (android/guava/src/...), `SplitterTest.java` |
-Rejected: `retry` (top hits `Striped64`, `LongAdder`), `backoff` (no matches), `cache loader` (top hits are cache tests).
 
 ## Quoted phrases
 Put code in double quotes to find it exactly, for example `"new Token("x")"`.

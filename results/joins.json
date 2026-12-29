@@ -1,6 +1,5 @@
 {
   "input": "corpus-40-repos",
-  "inputPath": "/Users/bhavyamodi/Developer/ursa/data/corpus40/corpus",
   "master": "local[4]",
   "sparkVersion": "3.5.6",
   "cores": 4,

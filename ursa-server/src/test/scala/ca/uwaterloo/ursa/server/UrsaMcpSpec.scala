@@ -70,6 +70,13 @@ class UrsaMcpSpec extends AnyFunSuite with BeforeAndAfterAll with ServerStubs {
     assert(tools.map(t => child(t, "inputSchema")("required")) == Seq(Seq("query"), Seq("class")))
   }
 
+  test("a message nested too deeply is a parse error and the next one is still answered") {
+    val replies = send(Seq("[" * 200000, request("ping", id = 7)))
+    assert(replies.map(_.contains("error")) == Seq(true, false))
+    assert(errorCode(replies.head) == -32700)
+    assert(replies(1)("id") == 7.0)
+  }
+
   test("the handshake, then two read-only tools, with no reply to the notification") {
     val replies = send(Seq(
       request("initialize", Map("protocolVersion" -> "2025-06-18", "capabilities" -> Map.empty[String, Any])),

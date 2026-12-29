@@ -96,7 +96,11 @@ class UsageFinder(store: IndexStore) {
   def find(query: String, k: Int, testsOnly: Boolean = false): Usages = {
     //file texts read during this request
     val texts = mutable.HashMap[Long, Option[String]]()
-    def text(docId: Long): Option[String] = texts.getOrElseUpdate(docId, store.content(docId))
+    def text(docId: Long): Option[String] = texts.getOrElseUpdate(docId, {
+      //a request past its timeout is cancelled, so stop reading for it
+      if (Thread.currentThread().isInterrupted) throw new InterruptedException("usages cancelled")
+      store.content(docId)
+    })
 
     val full = query.contains(".")
     val names = if (full) Seq(query) else knownBySimpleName.getOrElse(query, Set.empty[String]).toSeq

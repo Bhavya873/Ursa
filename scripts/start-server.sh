@@ -12,9 +12,6 @@ fi
 export PORT=${PORT:-8080}
 export HOST=${HOST:-0.0.0.0}
 export URSA_INDEX_DIR=${URSA_INDEX_DIR:-./index}
-if [ -z "$(ls -A "$URSA_INDEX_DIR" 2>/dev/null)" ]; then
-  echo "warning: index directory $URSA_INDEX_DIR is empty; searches will return no results" >&2
-fi
 # same choice as scripts/lib-java.sh, copied here because the Docker image holds only this script: a JAVA_HOME with a java
 # wins (the eclipse-temurin image sets it); else a jdk 17 from java_home on macOS or homebrew that runs; else java on the PATH
 java_bin=java

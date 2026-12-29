@@ -53,11 +53,39 @@ A5 (ML at scale) and A7 (streaming) are not used.
 
 ## Quick start
 
-Prerequisites: JDK 17, Maven, Docker (the repo uses `scripts/mvn.sh` to pick an arm64 JDK on Apple Silicon).
+You need JDK 17 and Maven. The tests of the web pages also need Node 18 or later, and `scripts/test-open-folder.sh` needs `curl` and `lsof`. Docker is only needed for the cluster and the demo image. `scripts/mvn.sh` picks a JDK 17 (on Apple Silicon, an arm64 one).
 
 ```bash
-scripts/mvn.sh -B clean package        # build and test all modules
+git clone <this repo> ursa && cd ursa
+scripts/mvn.sh -B clean package                 # build and run the Scala tests
+scripts/ursa open ursa-common/src/main/scala    # index a folder (here Ursa's own code) and serve it
 ```
+
+Then open <http://127.0.0.1:8080>, or in a second terminal:
+
+```bash
+scripts/ursa search tokenize         # code search
+scripts/ursa usages ArrayBuffer      # how the folder uses a class
+```
+
+The other checks:
+
+```bash
+node --test ursa-server/src/test/js/*.mjs
+scripts/test-open-folder.sh       # ursa open and the server's startup errors, from start to search
+scripts/test-clone-symlink.sh     # the corpus clone script
+```
+
+## Search your own folder
+
+`scripts/ursa open ~/code/my-project` indexes the `.java` and `.scala` files of one folder in Spark local mode, with no cluster, and serves them at `http://127.0.0.1:8080` until Ctrl-C (`PORT` changes the port; set `URSA_URL` to match for the terminal command). It prints the address and does not open a browser.
+
+- Your code stays on this machine: the server and Spark listen on loopback only. The first run may download build dependencies, but no code is sent out.
+- Skipped: other file types, `vendor`, `node_modules`, `target`, `build`, `.git`, symlinks, files over 1 MB, binary, generated and minified files, exact duplicates of another file, and files that cannot be read (their number is printed).
+- The index is kept in a temporary directory and deleted on exit, so every run indexes again. Changes made while it runs are not picked up.
+- Results have no GitHub links, and there are no related terms or ranking by imports.
+
+## The full corpus
 
 Reproduce the corpus and every file in `results/`:
 
@@ -83,17 +111,19 @@ A single job in Spark local mode: `scripts/run-local.sh <fully.qualified.Class> 
 
 ## Run the server locally
 
+`ursa open` above builds its index for one run. To serve an index you keep, such as `data/corpus40/index` from the steps above:
+
 ```bash
 scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests
-URSA_INDEX_DIR=/path/to/index PORT=8080 scripts/start-server.sh
+URSA_INDEX_DIR=data/corpus40/index PORT=8080 scripts/start-server.sh
 curl localhost:8080/api/health
 ```
 
-`scripts/start-server.sh` is the single place that holds the start command. Environment: `PORT` (default 8080), `HOST` (default 0.0.0.0), `URSA_INDEX_DIR` (default `./index`), `JAVA_OPTS` (default `-Xmx384m`). The HTTP API is in `docs/server.md`.
+`scripts/start-server.sh` is the single place that holds the start command. Environment: `PORT` (default 8080), `HOST` (default 0.0.0.0), `URSA_INDEX_DIR` (default `./index`), `JAVA_OPTS` (default `-Xmx384m`). The server stops with one line naming the problem when a setting is bad, the index is missing or the port is taken. All settings and the HTTP API are in `docs/server.md`.
 
 ## Use it from the terminal
 
-`ursa` asks a running server (see above) and prints repository, path, line numbers and code.
+`ursa` asks a running server (`ursa open` or the one above) and prints repository, path, line numbers and code.
 
 ```bash
 scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests
@@ -119,20 +149,6 @@ It offers two read-only tools:
 | `usages` | `class` | how many files and repositories import the class, with example code; needs an index with import data |
 
 The answers are the same text that `ursa search` and `ursa usages` print. A tool answer is at most 20,000 characters. A longer one is cut, and ends with a note that asks for something narrower. `URSA_URL` sets the server address (default `http://localhost:8080`); with Claude Code, add `-e URSA_URL=<address>` before the `--`.
-
-## Search your own folder
-```
-scripts/mvn.sh -B clean package      # once, and again after updating Ursa
-scripts/ursa open ~/code/my-project  # index the folder, then serve it until Ctrl-C
-```
-`ursa open` indexes the `.java` and `.scala` files of one folder in Spark local mode, with no cluster, and serves them at `http://127.0.0.1:8080` (`PORT` changes the port). It prints the address and does not open a browser. In a second terminal, `scripts/ursa search` and `scripts/ursa usages` query it (with another `PORT`, set `URSA_URL` to match).
-
-- Your code stays on this machine: the server and Spark listen on loopback only. The first run may download build dependencies, but no code is sent out.
-- Skipped: other file types, `vendor`, `node_modules`, `target`, `build`, `.git`, symlinks, files over 1 MB, binary, generated and minified files, and exact duplicates of another file.
-- The index is kept in a temporary directory and deleted on exit, so every run indexes again. Changes made while it runs are not picked up.
-- Results have no GitHub links, and there are no related terms or ranking by imports.
-
-`scripts/test-open-folder.sh` checks the command from start to search.
 
 ## Demo index
 

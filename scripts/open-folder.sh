@@ -90,6 +90,8 @@ cd "$root"
 echo "Indexing $folder (a first run may download build dependencies)..."
 run_job corpus.CorpusBuilder --input "$folder" --output "$work/corpus" --stats "$work/corpus-stats.json" --single-repo
 files="$(sed -n 's/.*"filesKept": \([0-9]*\).*/\1/p' "$work/corpus-stats.json")"
+unreadable="$(sed -n 's/.*"unreadable": \([0-9]*\).*/\1/p' "$work/corpus-stats.json")"
+[ -z "$unreadable" ] || echo "Skipped files that could not be read: $unreadable"
 [ "$files" != "0" ] || die "no Java or Scala files found to index in $folder"
 run_job index.BuildIndex --input "$work/corpus" --output "$work/index"
 

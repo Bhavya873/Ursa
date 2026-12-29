@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
 
 import org.apache.log4j._
-import org.apache.spark.{SparkConf, SparkContext}
+import org.apache.spark.SparkConf
 import org.apache.spark.sql.SparkSession
 import org.rogach.scallop._
 
@@ -134,7 +134,6 @@ object EnrichJoins {
     }.mkString(",\n")
     "{\n" +
       "  \"input\": " + quote(args.inputLabel()) + ",\n" +
-      "  \"inputPath\": " + quote(args.input()) + ",\n" +
       "  \"master\": " + quote(spark.sparkContext.master) + ",\n" +
       "  \"sparkVersion\": " + quote(spark.version) + ",\n" +
       "  \"cores\": " + spark.sparkContext.defaultParallelism + ",\n" +

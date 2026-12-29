@@ -63,7 +63,7 @@ object FixtureIndex {
     if (compressContent) {
       writeCompressedContent(dir, docs)
     } else {
-      val contentLines = docs.map(d => "{\"docId\":" + d.docId + ",\"content\":" + Json.quote(d.content) + "}")
+      val contentLines = docs.map(d => "{\"docId\":" + d.docId + ",\"content\":" + Json.write(d.content) + "}")
       write(new File(dir, "content.jsonl"), contentLines.mkString("\n") + "\n")
     }
     val total = tokenized.map(_._2.size).sum

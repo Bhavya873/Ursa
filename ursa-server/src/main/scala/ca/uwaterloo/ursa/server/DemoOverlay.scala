@@ -18,8 +18,6 @@ class OverlaySnapshot(val docs: Vector[OverlayDoc]) {
   def lookup(term: String): Seq[(Long, Int)] = postings.getOrElse(term, Seq.empty)
 
   def doc(docId: Long): Option[OverlayDoc] = byId.get(docId)
-
-  def isEmpty: Boolean = docs.isEmpty
 }
 
 //demo only: a small in-memory set of example documents on top of the read-only base index
