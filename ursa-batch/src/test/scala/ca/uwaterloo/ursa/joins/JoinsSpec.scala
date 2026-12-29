@@ -166,6 +166,8 @@ class JoinsSpec extends AnyFunSuite with BeforeAndAfterAll {
     }
     val json = new String(Files.readAllBytes(tmp.resolve("job-results").resolve("joins.json")), "UTF-8")
     assert(json.contains("\"input\": \"synthetic-fixture\""))
+    //the file is served by /api/results, so it must not name a local folder
+    assert(!json.contains(fixtureDir) && !json.contains("inputPath"))
     assert(json.split("\"question\"").length - 1 == 4 * 3 * 2)
     assert(Files.exists(tmp.resolve("job-results").resolve("join-plans").resolve("Q-B-sql-parquet.txt")))
     assert(Files.exists(tmp.resolve("job-out").resolve("enriched.parquet")))

@@ -41,9 +41,11 @@ class QueryBenchSpec extends AnyFunSuite {
 
     val json = Json.parse(new String(Files.readAllBytes(output.toPath), StandardCharsets.UTF_8))
       .asInstanceOf[Map[String, Any]]
-    Seq("label", "indexDir", "numDocs", "numTerms", "queryCount", "zeroHitQueries", "passes", "warmupPasses", "k",
+    Seq("label", "numDocs", "numTerms", "queryCount", "zeroHitQueries", "passes", "warmupPasses", "k",
       "mode", "latencyMs", "perQuery", "jvm", "osArch", "availableProcessors", "maxHeapMb", "timestamp", "note")
       .foreach(key => assert(json.contains(key), key))
+    //the file is served by /api/results, so it must not name a local folder
+    assert(!json.contains("indexDir") && !Json.write(results).contains(index.getPath))
     assert(json("label") == "fixture")
     assert(json("queryCount") == 4.0)
     assert(json("zeroHitQueries") == 1.0)

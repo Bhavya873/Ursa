@@ -66,7 +66,6 @@ object QueryBench {
 
     Map(
       "label" -> label,
-      "indexDir" -> indexDir.getPath,
       "numDocs" -> store.stats.numDocs,
       "numTerms" -> store.numTerms,
       "queryCount" -> queries.size,

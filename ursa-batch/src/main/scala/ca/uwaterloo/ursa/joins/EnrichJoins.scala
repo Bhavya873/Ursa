@@ -134,7 +134,6 @@ object EnrichJoins {
     }.mkString(",\n")
     "{\n" +
       "  \"input\": " + quote(args.inputLabel()) + ",\n" +
-      "  \"inputPath\": " + quote(args.input()) + ",\n" +
       "  \"master\": " + quote(spark.sparkContext.master) + ",\n" +
       "  \"sparkVersion\": " + quote(spark.version) + ",\n" +
       "  \"cores\": " + spark.sparkContext.defaultParallelism + ",\n" +
