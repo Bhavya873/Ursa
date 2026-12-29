@@ -1,0 +1,20 @@
+# phrase queries for QueryBench, one per line
+# chosen by hand from termStats on the 40-repo index: the expected slowest are phrases whose rarest
+# term is in the most files, since each file holding every term is read and checked
+# common words in many files, including ones with few or no hits
+"the"
+"public class"
+"class public"
+"the return of"
+"import java"
+"under the License"
+"Licensed under the Apache License"
+"if (this == o)"
+# typical pasted lines
+"return this;"
+"return null;"
+"public static final"
+"for (int i = 0; i <"
+"new ArrayList<>()"
+"private static final Logger"
+"throw new IllegalArgumentException("

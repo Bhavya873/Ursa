@@ -1,7 +1,9 @@
 // Whether q holds anything to look for. lang:, repo: and path: only filter, and the tokenizer drops a
 // lone letter, so this follows parseQuery in Searcher.scala and keepSingle in Tokenizer.scala.
+import { wordsOf } from "./query.js";
+
 export function hasTerms(q) {
-  return q.split(/\s+/)
+  return wordsOf(q)
     .filter((word) => !/^(lang|repo|path):./i.test(word))
     .some((word) => (word.match(/[\p{L}\p{Nd}_-]+/gu) || [])
       .some((id) => /^(\p{Nd}|.{2,})$/u.test(id.replace(/[_-]/g, ""))));

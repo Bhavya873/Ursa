@@ -102,6 +102,18 @@ class HttpSmokeSpec extends AnyFunSuite with BeforeAndAfterAll {
     assert(offered("max", "&lang=scala") == ((Seq.empty, Seq(("lang:scala", "max")))))
   }
 
+  test("a phrase is searched through the api") {
+    val body = search("\"new Token(s)\"")
+    assert(list(body, "hits").map(_("path")) == Seq("tools/Parser.java"))
+    assert(body("total") == 1.0)
+  }
+
+  test("removing a filter keeps the phrase whole, and no spelling is offered beside it") {
+    assert(offered("\"new  Token\" lang:scala path:Parser") ==
+      ((Seq.empty, Seq(("lang:scala", "\"new  Token\" path:Parser"), ("path:Parser", "\"new  Token\" lang:scala")))))
+    assert(offered("\"Token new\" tokne") == ((Seq.empty, Seq.empty)))
+  }
+
   test("nothing is offered when there is nothing close, or something was found") {
     Seq("zzzznothing", "lang:scala", "x").foreach(q => {
       val body = search(q)

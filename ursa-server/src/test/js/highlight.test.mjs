@@ -76,6 +76,11 @@ test("a query of filters or lone letters has nothing to match", () => {
   }
 });
 
+test("a quoted phrase has something to match unless it is punctuation alone", () => {
+  for (const q of ['"new Token("x")"', '"lang:java"', '"repo:a b" lang:scala']) assert.equal(hasTerms(q), true, q);
+  for (const q of ['"==="', '"(" lang:java']) assert.equal(hasTerms(q), false, q);
+});
+
 test("a line in the address wins, when the page opens and after it", () => {
   const hits = hitsOf([[3, [[0, 1], [4, 5]]], [9, [[0, 1]]]]);
   for (const opening of [true, false]) {

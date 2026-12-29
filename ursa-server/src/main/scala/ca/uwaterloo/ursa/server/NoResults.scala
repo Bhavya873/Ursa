@@ -22,7 +22,7 @@ class NoResults(store: IndexStore, searcher: Searcher) {
   private val wholeIdentifier = "[\\p{L}\\p{Nd}_-]+"
 
   def help(queryText: String, mode: String, langParam: Option[String]): NoResultHelp = {
-    val typed = queryText.trim.split("\\s+").toSeq.filter(_.nonEmpty)
+    val typed = Searcher.splitWords(queryText.trim)
     //the older lang= parameter counts as a lang: filter, so it can be named and removed
     val words = langParam.filter(l => l.nonEmpty && !l.exists(_.isWhitespace)) match {
       case Some(lang) if Searcher.parseQuery(queryText).lang.isEmpty => typed :+ ("lang:" + lang.toLowerCase)
@@ -30,7 +30,9 @@ class NoResults(store: IndexStore, searcher: Searcher) {
     }
 
     def total(query: String): Int = searcher.search(query, 0, mode).total
-    NoResultHelp(suggestions(words, total _), withoutFilter(words, total _))
+    //beside a phrase the other words are optional, so another spelling cannot find more files
+    val close = if (Searcher.parseQuery(queryText).phrases.isEmpty) suggestions(words, total _) else Seq.empty
+    NoResultHelp(close, withoutFilter(words, total _))
   }
 
   //the filter a word sets, read the way Searcher.parseQuery reads it

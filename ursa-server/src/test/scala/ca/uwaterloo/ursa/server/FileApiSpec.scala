@@ -65,6 +65,16 @@ class FileApiSpec extends AnyFunSuite with BeforeAndAfterAll {
     }
   }
 
+  test("a phrase is marked as a whole, words beside it as before") {
+    val body = json(get("apache/commons", "src/Http.java", "\"getHttpResponse(Request r) {\" send")._2)
+    val lines = body("lines").asInstanceOf[Seq[String]]
+    val marked = body("matches").asInstanceOf[Seq[Seq[Any]]].flatMap { entry =>
+      val number = entry.head.asInstanceOf[Double].toInt
+      entry(1).asInstanceOf[Seq[Seq[Double]]].map { case Seq(s, e) => (number, lines(number - 1).substring(s.toInt, e.toInt)) }
+    }
+    assert(marked == Seq((3, "getHttpResponse(Request r) {"), (4, "send")))
+  }
+
   test("no query gives no matches") {
     assert(json(get("apache/commons", "src/Http.java")._2)("matches") == Seq.empty)
   }

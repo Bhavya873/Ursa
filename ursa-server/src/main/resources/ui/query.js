@@ -1,11 +1,20 @@
 // The query text and the page address. The lang:, repo: and path: filters live in the query text itself,
 // so the search box, the filter controls and a shared address always say the same thing.
-// Words are split and filters read as parseQuery in Searcher.scala does.
+// Words and quoted phrases are split and filters read as parseQuery in Searcher.scala does.
 
 const FILTER_KEYS = ["lang", "repo", "path"];
 
-function wordsOf(q) {
-  return q.split(/[ \t\n\v\f\r]+/).filter(Boolean);
+// A quoted phrase stays one word, spacing included: it opens at the start of a word and closes before
+// white space or the end. The same pattern as wordPattern in Searcher.scala.
+const WORD = /(?<![^ \t\n\v\f\r])"[^]*?"(?![^ \t\n\v\f\r])|[^ \t\n\v\f\r]+/g;
+
+export function wordsOf(q) {
+  return q.match(WORD) || [];
+}
+
+// Quotes with something in them.
+function isPhrase(word) {
+  return word.length >= 2 && word.startsWith('"') && word.endsWith('"') && word.slice(1, -1).trim() !== "";
 }
 
 // The filter a word sets, as [key, value], or null when the word is searched for.
@@ -97,9 +106,12 @@ export function emptyNote(q, terms, mode) {
   }
   if (!terms.length) return { text: "No files match.", anyWord: false };
   const filters = readFilters(q);
-  const allWords = mode === "and" && terms.length > 1;
+  const phrase = words.some(isPhrase);
+  // words beside a phrase are already optional, so there is no "any word" to try
+  const allWords = !phrase && mode === "and" && terms.length > 1;
   let text = filters.lang || filters.repo || filters.path ? "No files match with these filters."
-    : allWords ? "No files match all words." : "No files match.";
+    : phrase ? "The quoted text was not found."
+      : allWords ? "No files match all words." : "No files match.";
   if (filters.repo && !filters.repo.includes("/")) text += " Repository takes the full owner/name.";
   return { text, anyWord: allWords };
 }

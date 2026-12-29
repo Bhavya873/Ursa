@@ -93,3 +93,15 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Why no index change:** the terms and class names are already in memory, so a scan is enough. A spelling index would mean rebuilding.
 - **Limits:** a word with punctuation (`x.Spliter`) and `repo:` or `path:` values are not corrected. A typo inside a long identifier is found only when the whole identifier is close to an indexed one. With several missing words only one query is offered, and with more than 5 none.
 - **Limit:** code search suggestions are index terms, so they are shown in lower case.
+
+## 2026-12-29: quoted phrases by checking candidate files
+- **Replaces:** the `PLAN.md` line "No positions, no phrase queries". The index format is unchanged and still has no positions.
+- **Choice:** the files holding every word of a phrase are narrowed by the filters, then each is read and checked. One text is held at a time, and the check stops when the request times out.
+- **Quotes:** open at the start of a word, close at the next `"` before whitespace or the end. Unclosed and empty quotes behave as before.
+- **Matching:** literal, case-sensitive, any whitespace for a run of whitespace, whole identifiers at both ends (the tokenizer's definition), so every match holds all the phrase's words and no file is missed.
+- **Modes:** phrases are required in both; words outside quotes are then optional ranking extras.
+- **Punctuation only:** `"==="` returns nothing. Beside words, it is checked in the files those words select. The whole corpus is never read.
+- **No results:** filter removal keeps phrases whole. No other spelling is offered beside a phrase, since optional words cannot add files.
+- **Cost:** reads grow with the number of files holding the words. An empty result with filters runs the phrase again for the removals. There is no cap and no cache; `total` stays exact.
+- **Limits:** part of an identifier does not match; `count` does not match in `count-1`; a `"` followed by a space inside the phrase ends it early.
+- **Alternative:** positions or n-grams would mean a larger index and a rebuild.

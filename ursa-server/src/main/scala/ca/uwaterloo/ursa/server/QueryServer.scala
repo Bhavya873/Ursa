@@ -212,7 +212,8 @@ class QueryServer(config: ServerConfig, store: IndexStore) {
         val info = store.findDoc(repo, path).getOrElse(throw new BadRequest("file not found", 404))
         (info, store.content(info.docId).getOrElse(throw new BadRequest("file text not available", 404)))
     }
-    val lines = Searcher.fileLines(text, Searcher.parseQuery(q).terms.toSet)
+    val query = Searcher.parseQuery(q)
+    val lines = Searcher.fileLines(text, query.words.toSet, query.phrases)
     Map(
       "repo" -> doc.repo,
       "path" -> doc.path,
