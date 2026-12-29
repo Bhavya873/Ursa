@@ -284,3 +284,9 @@ The second review found that a repo's own files were still ordered by token coun
 - `results/explain-latency.json` compares `/api/explain` on the old and new server jar.
 - README from a fresh local clone: build, both script checks, page tests, `ursa open ursa-common/src/main/scala`, the home page, a search and a usages query. The Maven cache was not empty.
 - Not done: no page was looked at in a browser, no Docker build, no cluster run, no run on Linux.
+
+## 2026-12-29: production review, fix round 1
+- `results/phrase-latency.json` still named a local index folder; the field is removed and `PublishedResultsSpec` checks every result file.
+- Also fixed: a folder that can be listed but not entered stopped the corpus build; a `stats.json` that is not an object ended in a stack trace; a very large `URSA_TIMEOUT_MS` was refused.
+- The tests for the result file, the folder and the timeout failed before their fix. The `stats.json` test was written with its fix and was not run against the old code.
+- Passed: `scripts/mvn.sh -B clean package`, the page tests, both script checks. `scripts/score-usage.sh --method usages` on the local index with import data: 16 of 20, 0.533, 0.424, as in `usage-score-after.json`.

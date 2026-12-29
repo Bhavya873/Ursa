@@ -136,4 +136,4 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **JSON depth:** the reader refuses more than 100 levels. Requests, index files and result files are far shallower.
 - **Unreadable files:** the corpus build skips and counts them instead of failing, since one locked file should not stop `ursa open`.
 - **Settings:** a value that cannot work (for example a rate limit of 0) stops the server at startup.
-- **Result files:** they no longer record local paths, because `/api/results` publishes them. The path fields were removed from the two existing files; no measurement was rerun.
+- **Result files:** they no longer record local paths, because `/api/results` publishes them. The path fields were removed from the three existing files that had them; no measurement was rerun.
