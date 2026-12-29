@@ -1,7 +1,7 @@
 // The page address and the filters in the query text. Run: node --test ursa-server/src/test/js/*.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applySearch, emptyNote, normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "../../main/resources/ui/query.js";
+import { applySearch, emptyNote, helpRows, normaliseQuery, readFilters, stateFromSearch, urlFor, withFilter, withoutFilters } from "../../main/resources/ui/query.js";
 
 test("filters are read the way the server reads them", () => {
   assert.deepEqual(readFilters("a LANG:Java Repo:google/Guava path:src/a:b"), { lang: "java", repo: "google/Guava", path: "src/a:b" });
@@ -71,4 +71,16 @@ test("only a query of filters alone asks for a word", () => {
   assert.deepEqual(emptyNote("retry zzz", ["retry", "zzz"], "and"), { text: "No files match all words.", anyWord: true });
   assert.equal(emptyNote("retry repo:guava", ["retry"], "and").text,
     "No files match with these filters. Repository takes the full owner/name.");
+});
+
+test("offers carry their file count and name any filter a close word drops", () => {
+  const rows = helpRows("respnse lang:scala", {
+    suggestions: [{ query: "response", total: 1 }],
+    withoutFilter: []
+  });
+  assert.deepEqual(rows, { close: [{ query: "response", note: "1 file, without lang:scala" }], remove: [] });
+  assert.deepEqual(helpRows("tokne lang:scala", { suggestions: [{ query: "token lang:scala", total: 1200 }], withoutFilter: [] }).close,
+    [{ query: "token lang:scala", note: "1,200 files" }]);
+  assert.deepEqual(helpRows("max lang:scala", { suggestions: [], withoutFilter: [{ removed: "lang:scala", query: "max", total: 2 }] }).remove,
+    [{ query: "max", removed: "lang:scala", note: "2 files" }]);
 });

@@ -37,6 +37,12 @@ export function appendMarked(node, text, matches) {
   return node;
 }
 
+// A list of things to try under an empty result; each row is a link and what following it would show.
+export function offerList(rows) {
+  return el("ul", { class: "offers" }, rows.map(({ link, note }) =>
+    el("li", {}, [link, el("span", { class: "muted small", text: note })])));
+}
+
 // The address of the full-file page; q highlights matches, line scrolls to a line.
 export function fileUrl(hit, q, line) {
   const p = new URLSearchParams({ repo: hit.repo, path: hit.path });

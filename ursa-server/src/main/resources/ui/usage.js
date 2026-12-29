@@ -1,8 +1,8 @@
 // The class usage page: /usage.html?class=Splitter
 import { usagesApi } from "./api.js";
-import { appendMarked, el, fileUrl, focusSearchOnSlash, githubUrl } from "./dom.js";
+import { appendMarked, el, fileUrl, focusSearchOnSlash, githubUrl, offerList } from "./dom.js";
 import { fileName, pathParts } from "./results.js";
-import { copyText, countText, dedent, failureText, fileCount, firstUseLine, otherNames, stateOf } from "./usage-view.js";
+import { closeNote, copyText, countText, dedent, failureText, fileCount, firstUseLine, nothingText, otherNames, stateOf } from "./usage-view.js";
 
 const OTHER_NAMES = 5;
 // classes the 40-repo index has usages for
@@ -33,11 +33,17 @@ function showStart() {
   });
 }
 
-// Nothing to list: say why, and offer the code search for the simple name.
-function showNothing(name, sentence) {
+// Nothing to list: say why, offer close class names, then the code search for the simple name.
+function showNothing(name, data) {
   const simple = name.slice(name.lastIndexOf(".") + 1);
-  message.replaceChildren(sentence, " ",
-    el("a", { href: "/search.html?" + new URLSearchParams({ q: simple }).toString(), text: "Search the code for " + simple }));
+  const search = el("a", { href: "/search.html?" + new URLSearchParams({ q: simple }).toString(), text: "Search the code for " + simple });
+  if (!data.suggestions.length) {
+    message.replaceChildren(nothingText(data, name), " ", search);
+    return;
+  }
+  const rows = data.suggestions.map((s) => ({ link: el("a", { class: "mono", href: usageUrl(s.name), text: s.name }), note: closeNote(s) }));
+  search.className = "offers-more";
+  message.replaceChildren(nothingText(data, name), el("p", { class: "offers-label", text: "Close names:" }), offerList(rows), search);
 }
 
 function showOthers(data) {
@@ -137,13 +143,12 @@ function renderFile(file) {
 function show(data) {
   const state = stateOf(data);
   if (state === "unknown") {
-    showNothing(cls, "No indexed file imports or declares " + cls
-      + ". Check the capital letters, or type the full name with its package.");
+    showNothing(cls, data);
     return;
   }
   showTitle(data.name);
   if (state === "unused") {
-    showNothing(data.name, data.name + " is in the index, but no indexed file imports it.");
+    showNothing(data.name, data);
     return;
   }
   message.textContent = "";
