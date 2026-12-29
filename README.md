@@ -91,6 +91,35 @@ curl localhost:8080/api/health
 
 `scripts/start-server.sh` is the single place that holds the start command. Environment: `PORT` (default 8080), `HOST` (default 0.0.0.0), `URSA_INDEX_DIR` (default `./index`), `JAVA_OPTS` (default `-Xmx384m`). The HTTP API is in `docs/server.md`.
 
+## Use it from the terminal
+
+`ursa` asks a running server (see above) and prints repository, path, line numbers and code.
+
+```bash
+scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests
+export PATH="$PWD/scripts:$PATH"
+ursa search retry backoff     # code search
+ursa usages Splitter          # how projects use a class, by simple or full name
+ursa usages Splitter --json   # the server's answer unchanged, fields in docs/server.md
+```
+
+`URSA_URL` sets the server address (default `http://localhost:8080`). The shell removes quotes, so write a phrase as `ursa search '"new Token"'`. `usages` needs an index with import data. The exit code is 0 for an answer, also when nothing is found. Failures print one line on stderr and exit with another code.
+
+The first line and one of the files printed by `ursa usages Splitter` against a local index:
+
+```text
+com.google.common.base.Splitter: imported by 43 files in 6 repositories. Showing 10.
+
+google/guice core/src/com/google/inject/internal/PackageNameCompressor.java:54
+  52:       "java.util.");
+  53: 
+  54:   private static final Splitter PACKAGE_SPLITTER = Splitter.on('.');
+  55: 
+  56:   private static final Joiner PACKAGE_JOINER = Joiner.on('.');
+  57: 
+  58:   // TODO(erichang): Consider validating this regex by also passing in all of the known types from
+```
+
 ## Demo index
 
 The demo serves the index built from the 40-repo corpus. To package one:

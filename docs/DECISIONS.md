@@ -105,3 +105,11 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Cost:** reads grow with the number of files holding the words. An empty result with filters runs the phrase again for the removals. There is no cap and no cache; `total` stays exact.
 - **Limits:** part of an identifier does not match; `count` does not match in `count-1`; a `"` followed by a space inside the phrase ends it early.
 - **Alternative:** positions or n-grams would mean a larger index and a rebuild.
+
+## 2026-12-29: terminal command over the HTTP API
+- **Choice:** `ursa` (`scripts/ursa`, `UrsaCli`) is a client of `/api/search` and `/api/usages` and never opens an index, so the terminal and the website give the same answers.
+- **Why in `ursa-server`:** it reuses that module's JSON reader and jar, with no new module or dependency.
+- **JSON:** `--json` prints the server's body unchanged, so there is no second format. The answer is still read first, so another kind of server is reported.
+- **Text:** control characters other than tab are dropped, since indexed code could carry terminal escape codes.
+- **Not included:** options for result count, mode, language or tests, and GitHub links.
+- **Cost:** a server must be running, and each call starts a JVM.
