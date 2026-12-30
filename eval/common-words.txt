@@ -1,0 +1,12 @@
+# very common words for SearchSpeed, one per line
+# fixed before the first timing run, so the runs stay comparable
+the
+return
+public
+import
+String
+List
+Map
+Object
+Exception
+Test

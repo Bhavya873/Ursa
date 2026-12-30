@@ -137,3 +137,8 @@ Java and Scala corpus only; no Kafka, streaming, delta merge or YARN; MapReduce 
 - **Unreadable files:** the corpus build skips and counts them instead of failing, since one locked file should not stop `ursa open`.
 - **Settings:** a value that cannot work (for example a rate limit of 0) stops the server at startup.
 - **Result files:** they no longer record local paths, because `/api/results` publishes them. The path fields were removed from the three existing files that had them; no measurement was rerun.
+
+## 2026-12-30: phrase check starts at the first word
+- **Kept:** the file check of a quoted phrase tries the pattern only where `indexOf` finds the phrase's first word. Phrase p95 went from 2309.9 to 662.5 ms (gain 1647 ms, spread 31 ms) and p50 from 520.3 to 140.9 ms; search and usages moved by less than their spread, and the answers of all three kinds are identical (`results/search_speed.json`).
+- **Why this cost:** the profile put most of a slow phrase in the regex, which has a lookbehind and so was tried at every character.
+- **Not done:** reading and unzipping every candidate file is now the larger part. Removing it needs positions or cached texts, which are a bigger change. Snippets still use the plain pattern, since they run on at most `k` files.

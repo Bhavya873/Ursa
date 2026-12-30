@@ -290,3 +290,11 @@ The second review found that a repo's own files were still ordered by token coun
 - Also fixed: a folder that can be listed but not entered stopped the corpus build; a `stats.json` that is not an object ended in a stack trace; a very large `URSA_TIMEOUT_MS` was refused.
 - The tests for the result file, the folder and the timeout failed before their fix. The `stats.json` test was written with its fix and was not run against the old code.
 - Passed: `scripts/mvn.sh -B clean package`, the page tests, both script checks. `scripts/score-usage.sh --method usages` on the local index with import data: 16 of 20, 0.533, 0.424, as in `usage-score-after.json`.
+
+## 2026-12-30: search speed
+- `scripts/search-speed.sh` on the 40-repo index with import data, `before` on 86e7810 and `after` on e194aaf, 3 repeats each. Numbers, machine and load averages are in `results/search_speed.json`.
+- Phrases had the highest p95 before (about 2.3 s; usages about 0.18 s, search about 0.05 s).
+- Profile: temporary timers in a throwaway program, warm second round, one thread, not committed and not a result file. For `"the return of"`, `"class public"`, `"if (this == o)"`, `"return this;"` and `"Exception"`, each with about 10,000 to 12,000 candidate files: regex 1.2 to 1.65 s, unzip about 0.27 s, file open and read 0.16 to 0.22 s, postings decode under 5 ms. `"the"` differs: it matches near the start of most files, so read and unzip dominate. Scoring and snippets were not timed on their own.
+- Looking for the first word with `indexOf` and trying the pattern there took 40 to 75 ms for the five slow phrases, with the same hit counts.
+- Load average at the start of a repeat was 2.9 to 5.1 before and 4.3 to 6.8 after, from other programs. The higher load after works against the change, so the runs were not repeated.
+- `scripts/score-usage.sh` gave the same file before and after for `--method search` and `--method usages`. File sizes and modification times in the index did not change.
