@@ -181,6 +181,30 @@ class SearcherSpec extends AnyFunSuite {
     })
   }
 
+  test("the file check finds a phrase exactly where the pattern does") {
+    def holds(phrase: String, text: String): Boolean = Searcher.phraseTest(phrase)(text)
+    //identifier edges, and a false start before a real match
+    assert(!holds("count", "recount counter count-1 count_2"))
+    assert(holds("count", "recount count"))
+    assert(holds("new Token", "renew Token; new Tokens; new Token()"))
+    //a match that overlaps a false start
+    assert(holds("aa aa b", "aa aa aa b"))
+    //whitespace across lines, case and punctuation
+    assert(holds("return new Token", "return\r\n    new\tToken"))
+    assert(!holds("new Token", "newToken New Token"))
+    assert(holds("(this == o)", "if(this == o)"))
+    assert(!holds("(this == o)", "(this = o)"))
+    //the start and the end of the file
+    assert(holds("package a", "package a"))
+    assert(!holds("package a", "package"))
+    assert(!holds("package a", ""))
+  }
+
+  test("a file must hold each of several phrases") {
+    assert(pathsOf("\"new Token\" \"class Parser\"", "and") == Set("tools/Parser.java"))
+    assert(pathsOf("\"new Token\" \"class Missing\"", "and").isEmpty)
+  }
+
   test("phrase words must be adjacent, in order and in the same case") {
     assert(pathsOf("\"new Token\"") == Set("tools/Parser.java", "tools/Lexer.scala", "src/A.java", "src/C.scala"))
     assert(pathsOf("\"Token new\"") == Set("src/B.java"))

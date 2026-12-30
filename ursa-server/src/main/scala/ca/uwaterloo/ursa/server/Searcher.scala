@@ -105,11 +105,11 @@ class Searcher(store: IndexStore, rankWeight: Double, val overlay: DemoOverlay) 
 
   //reads each candidate file and keeps those holding every phrase, one text in memory at a time
   private def withPhrases(docs: Map[Long, Entry], phrases: Seq[String], snap: OverlaySnapshot): Map[Long, Entry] = {
-    val patterns = phrases.map(Searcher.phrasePattern)
+    val tests = phrases.map(Searcher.phraseTest)
     docs.filter { case (docId, _) =>
       //a request past its timeout is cancelled, so stop reading for it
       if (Thread.currentThread().isInterrupted) throw new InterruptedException("search cancelled")
-      textOf(docId, snap).exists(text => patterns.forall(_.matcher(text).find()))
+      textOf(docId, snap).exists(text => tests.forall(holds => holds(text)))
     }
   }
 
@@ -168,6 +168,21 @@ object Searcher {
     val before = if (phrase.take(1).matches(identifierChar)) "(?<!" + identifierChar + ")" else ""
     val after = if (phrase.takeRight(1).matches(identifierChar)) "(?!" + identifierChar + ")" else ""
     Pattern.compile(before + body + after)
+  }
+
+  //answers as phrasePattern(phrase).matcher(text).find() does, for a trimmed phrase that is not empty
+  //every match starts with the first word, so the pattern is tried only where indexOf finds that word
+  //trying it at every character was most of the time of a phrase search
+  def phraseTest(phrase: String): String => Boolean = {
+    val pattern = phrasePattern(phrase)
+    val firstWord = phrase.split("\\s+")(0)
+    text => {
+      //transparent bounds let the pattern see the character before the region
+      val matcher = pattern.matcher(text).useTransparentBounds(true)
+      var at = text.indexOf(firstWord)
+      while (at >= 0 && !matcher.region(at, text.length).lookingAt()) at = text.indexOf(firstWord, at + 1)
+      at >= 0
+    }
   }
 
   //quoted words are phrases, key:value words set a filter, everything else is tokenized into search terms
