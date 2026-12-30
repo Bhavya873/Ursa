@@ -137,6 +137,7 @@ class SearchSpeedSpec extends AnyFunSuite {
       SearchSpeed.run(index, sets, SearchSpeed.before, 1, "abc", "chip", out, 1)
     assert(message(runOn(FixtureIndex.create(FixtureIndex.tempDir()), output)).contains("no import data"))
     assert(message(runOn(indexDir(), write("[1]"))).contains("must hold a JSON object"))
+    assert(message(runOn(indexDir(), write("{\"after\":{}}"))).contains("without a list of repeats"))
     assert(!output.exists())
   }
 }

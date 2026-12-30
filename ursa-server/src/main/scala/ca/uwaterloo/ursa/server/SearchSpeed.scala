@@ -188,10 +188,18 @@ object SearchSpeed {
       Map.empty
     } else {
       Json.parse(new String(Files.readAllBytes(file.toPath), StandardCharsets.UTF_8)) match {
-        case fields: Map[_, _] => fields.asInstanceOf[Map[String, Any]]
+        case fields: Map[_, _] => checkSections(file, fields.asInstanceOf[Map[String, Any]])
         case _ => throw new IllegalArgumentException(file + " must hold a JSON object")
       }
     }
+  }
+
+  private def checkSections(file: File, document: Map[String, Any]): Map[String, Any] = {
+    Seq(before, after).flatMap(document.get).foreach {
+      case section: Map[_, _] if section.asInstanceOf[Map[String, Any]].get("repeats").exists(_.isInstanceOf[Seq[_]]) =>
+      case _ => throw new IllegalArgumentException(file + " has a section without a list of repeats")
+    }
+    document
   }
 
   private def fieldsOf(value: Any): Map[String, Any] = value.asInstanceOf[Map[String, Any]]
