@@ -191,7 +191,7 @@ Every number below comes from a file in `results/`; the Source column names it. 
 | Import graph edge coverage, cluster run | 0.34 | pilot-9-repos | `cluster-importgraph-stats.json` |
 | PageRank top 20 files | all 20 are in the file; first three: `google/guava` `GwtCompatible.java` (0.023), `assertj/assertj` `Assertions.java` (0.014), `assertj/assertj` `util/Preconditions.java` (0.011) | corpus-40-repos | `pagerank-top20.csv` |
 | Query latency p50 / p95 / p99 | 17.5 / 51.9 / 108.1 ms (mean 23.0, max 108.7) | corpus-40-repos | `query-latency.json` |
-| Quoted phrase latency p50 / max | 1778.8 / 3395.9 ms (15 phrases, many chosen to be slow; in-process, excludes HTTP) | corpus-40-repos-phrases | `phrase-latency.json` |
+| Quoted phrase latency p50 / p95 | 140.9 / 662.5 ms, was 520.3 / 2309.9 ms (44 phrases, many chosen to be slow; median of 3 runs; in-process, excludes HTTP) | corpus-40-repos | `search_speed.json` |
 | Index build, 1 worker (2 cores) vs 2 workers (4 cores), 4 partitions | median 60.3 s (3 runs) vs 42.9 s (2 runs) | pilot-9-repos, cluster | `scaling.json` |
 
 Query latency is in-process, single thread, warm JVM, and excludes HTTP and the network (the file's `note`). It covers 51 queries from `eval/queries.txt`, 1 warm-up pass and 5 timed passes (255 samples), `k` 10, AND mode, on an 8-core arm64 JVM with a 1 GB heap. It is the time of `Searcher.search`, not of a request to the deployed server.

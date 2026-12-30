@@ -58,15 +58,7 @@ Put code in double quotes to find it exactly, for example `"new Token("x")"`.
 - The index has no positions: files holding every word of the phrase are read and checked on each request.
 - Not found: part of an identifier (`count` does not match in `count-1`). A `"` followed by a space inside the phrase ends it early. A phrase with no searchable word, such as `"==="`, returns nothing.
 
-Timing, from `results/phrase-latency.json` (`corpus-40-repos-phrases`, the queries in `eval/phrase-queries.txt`; its `note`: "in-process, single thread, warm JVM; excludes HTTP and network"). The three slowest by `medianMs`:
-
-| Phrase | Files found | `medianMs` |
-|---|---|---|
-| `"if (this == o)"` | 67 | 2941.9 |
-| `"the return of"` | 0 | 2833.7 |
-| `"class public"` | 7 | 2681.0 |
-
-The overall max over all timed samples is 3395.9 ms. The machine was busy with other work during the run, so a quiet machine may be faster. A request is cut off with 503 after `URSA_TIMEOUT_MS` (5000 by default), and the slowest phrases are not far below that. On the 40-repo index, with `scripts/start-server.sh` and its default heap, the slowest phrase and common phrases with filters that leave nothing answered 200.
+Timing is under Search speed below. A request is cut off with 503 after `URSA_TIMEOUT_MS` (5000 by default).
 
 ## Query latency
 `QueryBench` loads an index in-process and times a fixed query list (`eval/queries.txt`: 1 warm-up pass, then 5 timed passes, single thread) through the same `Searcher.search` path as `/api/search`, snippets included. It excludes HTTP and JSON writing.
@@ -75,3 +67,31 @@ bash scripts/mvn.sh -B -q -pl ursa-server -am package -DskipTests
 scripts/bench-queries.sh /path/to/index results/query-latency.json pilot-9-repos
 ```
 Extra options (`--queries`, `--passes`, `--warmup`, `--k`, `--mode`) can follow the label. The output has p50/p95/p99/max/mean over all timed samples, per-query median and hit total, the zero-hit query count and JVM details; the pilot run is in `results/query-latency.json`.
+
+## Search speed
+Times search, quoted phrases and usages in-process on an index that has import data, and compares a run from before a change with one from after it:
+```
+scripts/search-speed.sh /path/to/index before
+scripts/search-speed.sh /path/to/index after
+```
+Run each on the commit it measures, with nothing else busy on the machine. The script refuses uncommitted changes to the code, `eval/` or `scripts/`, builds the jar and runs 3 repeats, each a fresh JVM (`-Xmx1g`) with 1 warm-up pass and 5 timed passes, `k` 10. It writes `results/search_speed.json`, or the file named as a third argument, and keeps the other phase's section. Searching and reading only: the index is not written.
+
+| Kind | Queries |
+|---|---|
+| `search` | the class names of the 20 questions and the words in `eval/common-words.txt` |
+| `phrases` | each of those in quotes, and `eval/phrase-queries.txt` |
+| `usages` | the class names and the capitalised common words |
+
+Each repeat has p50 and p95 over all timed samples, the median and total of each query, a SHA-256 of the answers (totals, files in order, scores, snippets and use lines) and the load average at its start. When both sections have 3 repeats on the same machine and index, `comparison` gives per kind the gain (median repeat before minus median repeat after), the spread (the larger range of repeats in either section) and whether the answers match.
+
+Not measured: HTTP, writing the JSON response, and the first call after a start, which builds lookup tables (the warm-up pass absorbs it).
+
+From `results/search_speed.json`, the median of the 3 repeats in milliseconds, on the 40-repo index (21,012 files, Apple M1 Pro). "Before" is the code that tried the phrase pattern at every character of a candidate file; "after" tries it only where the phrase's first word is.
+
+| Kind | p50 before / after | p95 before / after |
+|---|---|---|
+| `search` | 20.0 / 20.1 | 48.6 / 47.5 |
+| `phrases` | 520.3 / 140.9 | 2309.9 / 662.5 |
+| `usages` | 9.0 / 9.3 | 177.5 / 176.5 |
+
+The `search` and `usages` differences are within the spread of the repeats. The machine had other programs open; the load averages are in the file.
